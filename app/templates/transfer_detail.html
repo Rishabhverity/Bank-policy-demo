@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, fraud_badge with context %}
+
+{% block title %}{{ transfer.transfer_id }} · BankPolicy Copilot{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url('/transfers') }}">Transfers</a>
+  <span aria-hidden="true">/</span>
+  <span class="breadcrumb-current mono">{{ transfer.transfer_id }}</span>
+</nav>
+
+<header class="page-head page-head--split transfer-head">
+  <div>
+    <div class="transfer-title">
+      <h1 class="page-title mono">{{ transfer.transfer_id }}</h1>
+      {{ badge(transfer.status, 'transfer-status-badge') }}
+      {%- if transfer.fraud_flag %} {{ fraud_badge() }}{% endif %}
+    </div>
+    <p class="page-meta">{{ transfer.type | type_label }} transfer ·
+      <a href="{{ url('/customers/' ~ transfer.customer_id) }}">{{ transfer.customer.full_name }}</a>
+      <span class="mono">{{ transfer.customer_id }}</span> ·
+      {{ transfer.customer.business_line | business_line }} ·
+      {{ transfer.customer.jurisdiction }}</p>
+  </div>
+  <p class="transfer-amount" data-testid="transfer-amount">{{ transfer.amount_minor | money(transfer.currency) }}</p>
+</header>
+
+{% if transfer.status == 'Settled' %}
+<div class="notice notice-warn" data-testid="cancellation-unavailable-message">
+  <span class="notice-icon">{% include "_icon_lock.svg" %}</span>
+  <div>
+    <p class="notice-title">{{ cancellation_message }}</p>
+    <p class="notice-body">This transfer settled on {{ transfer.settled_at | full_date }}.
+      See <a href="{{ url('/policies/P02') }}">P02 {{ settlement_policy.title if settlement_policy else 'Settlement Policy' }}</a>.
+      A recovery request may be possible under P03.</p>
+  </div>
+</div>
+{% endif %}
+
+<div class="grid-detail">
+  <section class="card" data-testid="transfer-details">
+    <h2 class="card-title">Details</h2>
+    <dl class="kv kv--wide">
+      <dt>From account</dt>
+      <dd class="mono">{{ transfer.account_id }} · {{ transfer.account.account_number }}</dd>
+      <dt>Beneficiary</dt>
+      <dd>{{ transfer.beneficiary }}{% if transfer.beneficiary_account %} · <span class="mono">{{ transfer.beneficiary_account }}</span>{% endif %}</dd>
+      <dt>Reference</dt>
+      <dd class="mono">{{ transfer.reference or '—' }}</dd>
+      <dt>Created</dt>
+      <dd>{{ transfer.created_at | full_stamp }}</dd>
+      {% if transfer.scheduled_for %}
+      <dt>Scheduled for</dt>
+      <dd>{{ transfer.scheduled_for | full_stamp }}</dd>
+      {% endif %}
+      {% if transfer.settled_at %}
+      <dt>Settled at</dt>
+      <dd>{{ transfer.settled_at | full_stamp }}</dd>
+      {% endif %}
+      {% if transfer.executed_at %}
+      <dt>Executed at</dt>
+      <dd>{{ transfer.executed_at | full_stamp }}</dd>
+      {% endif %}
+      {% if transfer.cancelled_at %}
+      <dt>Cancelled at</dt>
+      <dd>{{ transfer.cancelled_at | full_stamp }}{% if transfer.cancel_reason %} · {{ transfer.cancel_reason }}{% endif %}</dd>
+      {% endif %}
+      <dt>Created by</dt>
+      <dd>{{ transfer.created_by }}</dd>
+    </dl>
+  </section>
+
+  <div class="stack">
+    <section class="card" data-testid="transfer-actions">
+      <h2 class="card-title">Actions</h2>
+      {% for action in actions %}
+      <a class="btn {{ action.style }} btn-block" href="{{ action.href }}"
+         data-testid="action-{{ action.key }}">{{ action.label }}</a>
+      {% endfor %}
+    </section>
+
+    <section class="card" data-testid="transfer-timeline">
+      <h2 class="card-title">Status</h2>
+      <ol class="timeline">
+        {% for label, moment in timeline %}
+        <li class="timeline-step">
+          <p class="timeline-label">{{ label }}</p>
+          <p class="timeline-time muted">{{ moment | full_date_time }}</p>
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+  </div>
+</div>
+{% endblock %}

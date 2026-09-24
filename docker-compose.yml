@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: bankpolicy
+      POSTGRES_PASSWORD: bankpolicy
+      POSTGRES_DB: bankpolicy
+    ports:
+      - "5433:5432"
+    volumes:
+      - bp_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bankpolicy -d bankpolicy"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      BP_DATABASE_URL: postgresql+psycopg://bankpolicy:bankpolicy@db:5432/bankpolicy
+      BP_DB_SCHEMA: bankpolicy
+      BP_MODE: conventional
+      BP_FIXED_NOW: "2026-10-01T09:00:00+05:30"
+      BP_TIMEZONE: Asia/Kolkata
+      BP_SECRET_KEY: dev-secret-change-me
+      BP_AUTO_MIGRATE: "true"
+      BP_STATE: S0
+      BP_LOG_LEVEL: info
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  bp_pgdata:

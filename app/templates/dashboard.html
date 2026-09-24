@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, transfer_link with context %}
+
+{% block title %}Dashboard · BankPolicy Copilot{% endblock %}
+
+{% block content %}
+<header class="page-head page-head--split">
+  <div>
+    <p class="page-date">{{ today_label }}</p>
+    <h1 class="page-title" data-testid="dashboard-greeting">{{ greeting }}, {{ user.first_name }}</h1>
+  </div>
+  <form class="searchbar" method="get" action="{{ url('/customers') }}" role="search">
+    <input class="field searchbar-input" type="search" name="q"
+           placeholder="Customer name, CUS id, account or TRF id"
+           aria-label="Search customers and transfers" data-testid="global-search-input">
+    <button class="btn btn-teal searchbar-button" type="submit" data-testid="global-search-submit">
+      <span class="btn-icon">{% include "_icon_search.svg" %}</span>Search
+    </button>
+  </form>
+</header>
+
+<section class="stat-grid" data-testid="dashboard-counters">
+  <article class="card stat-card">
+    <p class="stat-label">My open cases</p>
+    <p class="stat-value" data-testid="counter-my-open-cases">{{ counters.my_open_cases }}</p>
+  </article>
+  <article class="card stat-card">
+    <p class="stat-label">Awaiting approval</p>
+    <p class="stat-value" data-testid="counter-awaiting-approval">{{ counters.awaiting_approval }}</p>
+    <p class="stat-note">Visible to team leads for action</p>
+  </article>
+  <article class="card stat-card">
+    <p class="stat-label">Fraud cases open</p>
+    <p class="stat-value stat-value--alert" data-testid="counter-fraud-open">{{ counters.fraud_open }}</p>
+  </article>
+</section>
+
+<div class="grid-2">
+  <section class="card card--table" data-testid="my-open-cases">
+    <div class="card-head">
+      <h2>My open cases</h2>
+      <a href="{{ url('/cases') }}">All cases</a>
+    </div>
+    {% if my_cases %}
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">Case</th>
+          <th scope="col">Type</th>
+          <th scope="col">Transfer</th>
+          <th scope="col">Status</th>
+          <th scope="col">Opened</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for case in my_cases %}
+        <tr>
+          <td><a class="mono" href="{{ url('/cases') }}">{{ case.case_id }}</a></td>
+          <td class="nowrap">{{ case.type | title }}{% if case.priority == 'High' %} {{ badge('High') }}{% endif %}</td>
+          <td>{{ transfer_link(case.transfer_id) }}</td>
+          <td>{{ badge(case.status) }}</td>
+          <td class="muted nowrap">{{ case.opened_at | day_month }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="card-empty muted">No open cases.</p>
+    {% endif %}
+  </section>
+
+  <section class="card card--table" data-testid="recently-viewed-transfers">
+    <div class="card-head">
+      <h2>Recently viewed transfers</h2>
+    </div>
+    {% if recent_transfers %}
+    <table class="table table--headless">
+      <tbody>
+        {% for transfer in recent_transfers %}
+        <tr>
+          <td>{{ transfer_link(transfer.transfer_id) }}</td>
+          <td class="num">{{ transfer.amount_minor | money(transfer.currency) }}</td>
+          <td class="shrink">{{ badge(transfer.status) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="card-empty muted">No transfers viewed yet.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

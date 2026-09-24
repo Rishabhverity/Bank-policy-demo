@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, customer_link, result_count with context %}
+
+{% block title %}Customers · BankPolicy Copilot{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url('/customers') }}">Customers</a>
+  <span aria-hidden="true">/</span>
+  <span class="breadcrumb-current">Search</span>
+</nav>
+
+<header class="page-head">
+  <h1 class="page-title">Customers</h1>
+</header>
+
+<section class="card search-card">
+  <form class="search-form" method="get" action="{{ url('/customers') }}" role="search">
+    <div class="search-field">
+      <label class="field-label" for="customer-query">Name, customer id or account number</label>
+      <input class="field" type="search" id="customer-query" name="q" value="{{ query }}"
+             data-testid="customer-search-input">
+    </div>
+    <button class="btn btn-teal search-submit" type="submit" data-testid="customer-search-submit">
+      <span class="btn-icon">{% include "_icon_search.svg" %}</span>Search
+    </button>
+  </form>
+</section>
+
+<p class="notice notice-info" data-testid="entitlement-notice">{{ entitlement_notice }}</p>
+
+<section class="card card--table" data-testid="customer-results">
+  {% if results %}
+  <table class="table">
+    <thead>
+      <tr>
+        <th scope="col">Customer</th>
+        <th scope="col">Name</th>
+        <th scope="col">Business line</th>
+        <th scope="col">Jurisdiction</th>
+        <th scope="col">KYC</th>
+        <th scope="col">Accounts</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for customer, account_count in results %}
+      <tr>
+        <td>{{ customer_link(customer.customer_id) }}</td>
+        <td class="strong">{{ customer.full_name }}</td>
+        <td>{{ customer.business_line | business_line }}</td>
+        <td>{{ customer.jurisdiction }}</td>
+        <td>{{ badge(customer.kyc_status) }}</td>
+        <td>{{ account_count }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="table-foot muted" data-testid="customer-result-count">
+    {{ result_count(results | length, page_size) }}
+  </p>
+  {% else %}
+  <p class="card-empty muted" data-testid="customer-result-count">
+    No customers match that search.
+  </p>
+  {% endif %}
+</section>
+{% endblock %}

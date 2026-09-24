@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, fraud_badge, transfer_link, result_count with context %}
+
+{% block title %}Transfers · BankPolicy Copilot{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <span class="breadcrumb-current">Transfers</span>
+</nav>
+
+<header class="page-head">
+  <h1 class="page-title">Transfers</h1>
+</header>
+
+<section class="card filter-card">
+  <form class="filter-form" method="get" action="{{ url('/transfers') }}">
+    <div class="filter-field">
+      <label class="field-label" for="filter-status">Status</label>
+      <select class="field select" id="filter-status" name="status" data-testid="filter-status">
+        <option value="">Any</option>
+        {% for option in status_options %}
+        <option value="{{ option }}"{% if filters.status == option %} selected{% endif %}>{{ option }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="filter-field">
+      <label class="field-label" for="filter-type">Type</label>
+      <select class="field select" id="filter-type" name="type" data-testid="filter-type">
+        <option value="">Any</option>
+        {% for value, label in type_options %}
+        <option value="{{ value }}"{% if filters.type == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="filter-field">
+      <label class="field-label" for="filter-from">From</label>
+      <input class="field" type="text" id="filter-from" name="date_from" value="{{ filters.date_from }}"
+             data-testid="filter-date-from">
+    </div>
+    <div class="filter-field">
+      <label class="field-label" for="filter-to">To</label>
+      <input class="field" type="text" id="filter-to" name="date_to" value="{{ filters.date_to }}"
+             data-testid="filter-date-to">
+    </div>
+    <div class="filter-field">
+      <label class="field-label" for="filter-reference">Reference or TRF id</label>
+      <input class="field" type="search" id="filter-reference" name="reference" placeholder="Any"
+             value="{{ filters.reference }}" data-testid="filter-reference">
+    </div>
+    <button class="btn btn-teal filter-submit" type="submit" data-testid="filter-apply">Apply</button>
+  </form>
+</section>
+
+<section class="card card--table" data-testid="transfer-results">
+  {% if transfers %}
+  <table class="table">
+    <thead>
+      <tr>
+        <th scope="col">Transfer</th>
+        <th scope="col">Customer</th>
+        <th scope="col">Type</th>
+        <th scope="col" class="num">Amount</th>
+        <th scope="col">Status</th>
+        <th scope="col">Updated</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for transfer in transfers %}
+      <tr>
+        <td>{{ transfer_link(transfer.transfer_id) }}</td>
+        <td class="nowrap"><span class="mono">{{ transfer.customer_id }}</span> {{ transfer.customer.full_name }}</td>
+        <td class="nowrap">{{ transfer.type | type_label }}</td>
+        <td class="num">{{ transfer.amount_minor | money(transfer.currency) }}</td>
+        <td class="nowrap">{{ badge(transfer.status) }}{% if transfer.fraud_flag %} {{ fraud_badge() }}{% endif %}</td>
+        <td class="muted nowrap">
+          {%- if transfer.status == 'Scheduled' and transfer.scheduled_for %}
+          for {{ transfer.scheduled_for | day_month }}
+          {%- else %}
+          {{ transfer.updated_at | day_month_time }}
+          {%- endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="table-foot muted" data-testid="transfer-result-count">
+    {{ result_count(transfers | length, page_size) }}
+  </p>
+  {% else %}
+  <p class="card-empty muted" data-testid="transfer-result-count">No transfers match those filters.</p>
+  {% endif %}
+</section>
+{% endblock %}

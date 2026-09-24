@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}BankPolicy Copilot{% endblock %}</title>
+  <link rel="stylesheet" href="{{ static_url('app.css') }}">
+</head>
+<body class="{% block body_class %}app-body{% endblock %}">
+{% block chrome %}
+<header class="topbar" data-testid="app-nav">
+  <div class="topbar-inner">
+    <a class="brand" href="{{ url('/dashboard') }}">
+      <span class="brand-mark">{% include "_logo.svg" %}</span>
+      <span class="brand-text"><strong>BankPolicy</strong> Copilot</span>
+    </a>
+    <nav class="mainnav" aria-label="Primary">
+      {% for item in nav_items %}
+      <a class="navlink{% if item.active %} is-active{% endif %}"
+         href="{{ item.href }}"
+         data-testid="nav-{{ item.key }}"
+         {% if item.active %}aria-current="page"{% endif %}>{{ item.label }}</a>
+      {% endfor %}
+    </nav>
+    <div class="identity">
+      <div class="identity-text">
+        <span class="identity-name" data-testid="user-name">{{ user.display_name }}</span>
+        <span class="identity-entitlement" data-testid="user-entitlement">{{ user.entitlement_label }}</span>
+      </div>
+      <span class="avatar" aria-hidden="true">{{ user.initials }}</span>
+      <form class="signout-form" method="post" action="{{ url('/logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="signout" data-testid="sign-out">Sign out</button>
+      </form>
+    </div>
+  </div>
+</header>
+{% endblock %}
+
+{% block main %}
+<main class="page">
+  <div class="page-inner">
+    {% block content %}{% endblock %}
+  </div>
+</main>
+{% endblock %}
+
+{% block statusbar %}
+<footer class="statusbar" data-testid="app-footer">
+  <div class="statusbar-inner">
+    <span>Sandbox</span>
+    <span>synthetic data</span>
+    <span>mode {{ footer.mode }}</span>
+    <span>state {{ footer.state }}</span>
+    <span>{{ footer.clock_label }}</span>
+    <span>v{{ footer.version }}</span>
+    <span class="statusbar-req">req {{ footer.request_id }}</span>
+  </div>
+</footer>
+{% endblock %}
+</body>
+</html>

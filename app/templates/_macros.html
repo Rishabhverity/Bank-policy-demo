@@ -1,0 +1,19 @@
+{% macro badge(label, testid=None) -%}
+<span class="badge badge--{{ label | badge_slug }}"{% if testid %} data-testid="{{ testid }}"{% endif %}>{{ label }}</span>
+{%- endmacro %}
+
+{% macro fraud_badge() -%}
+<span class="badge badge--fraud" data-testid="fraud-flag-badge">Fraud flag</span>
+{%- endmacro %}
+
+{% macro transfer_link(transfer_id) -%}
+<a class="mono" href="{{ url('/transfers/' ~ transfer_id) }}">{{ transfer_id }}</a>
+{%- endmacro %}
+
+{% macro customer_link(customer_id) -%}
+<a class="mono" href="{{ url('/customers/' ~ customer_id) }}">{{ customer_id }}</a>
+{%- endmacro %}
+
+{% macro result_count(total, page_size) -%}
+{{ total }} result{{ '' if total == 1 else 's' }} · at most {{ page_size }} per page
+{%- endmacro %}

@@ -1,0 +1,22 @@
+name: bankpolicy-copilot
+version: 0.1.0
+port: 8080
+health:
+  live: /healthz
+  ready: /readyz
+  version: /version
+interfaces:
+  web_ui: /
+  rest_api: /api/v1
+  openapi: /api/openapi.json
+modes:
+  available: [conventional]
+  enabled: [conventional]
+needs_model_gateway: false
+states: [S0]
+requirements: /aut/requirements.json
+roles: [cs_agent, team_lead]
+resources:
+  cpu_request: 250m
+  memory_request: 256Mi
+  memory_limit: 512Mi

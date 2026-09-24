@@ -1,0 +1,16 @@
+.dockerignore
+.git
+.venv
+venv
+__pycache__
+*.pyc
+.env
+.pytest_cache
+.mypy_cache
+.tmp_shots
+*.md
+!README.md
+agent-transcripts
+.cursor
+assets
+"BankPolicy Copilot UI.html"

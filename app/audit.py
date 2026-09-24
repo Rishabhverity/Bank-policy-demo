@@ -1,0 +1,68 @@
+"""Audit entries and the readable identifiers new records get.
+
+BR-13: every state change writes exactly one audit entry in the same transaction as the
+change, carrying the request id so the platform can tie a change to the call that made
+it.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+from starlette.requests import Request
+
+from app import clock
+from app.auth import SessionUser
+from app.models import AuditEntry, Case, EligibilityCheck
+
+
+def request_id(request: Request) -> str:
+    return getattr(request.state, "request_id", "-")
+
+
+def next_id(db: Session, model, column, prefix: str, width: int = 6) -> str:
+    """The next identifier in a zero-padded series, e.g. 'CAS-000015'.
+
+    Zero padding makes the series sort the same as a string and as a number, so the
+    highest existing id is simply the largest text value.
+    """
+    highest = db.execute(select(func.max(column))).scalar_one_or_none()
+    number = int(str(highest).rsplit("-", 1)[-1]) + 1 if highest else 1
+    return f"{prefix}-{number:0{width}d}"
+
+
+def next_case_id(db: Session) -> str:
+    return next_id(db, Case, Case.case_id, "CAS")
+
+
+def next_check_id(db: Session) -> str:
+    return next_id(db, EligibilityCheck, EligibilityCheck.check_id, "ELC")
+
+
+def record(
+    db: Session,
+    request: Request,
+    user: SessionUser,
+    *,
+    action: str,
+    entity: str,
+    entity_id: str,
+    before: dict[str, Any] | None = None,
+    after: dict[str, Any] | None = None,
+) -> AuditEntry:
+    """Append one audit entry. The caller commits it with the change it describes."""
+    entry = AuditEntry(
+        audit_id=next_id(db, AuditEntry, AuditEntry.audit_id, "AUD"),
+        at=clock.now(),
+        actor=user.username,
+        action=action,
+        entity=entity,
+        entity_id=entity_id,
+        before=before,
+        after=after,
+        request_id=request_id(request),
+    )
+    db.add(entry)
+    return entry

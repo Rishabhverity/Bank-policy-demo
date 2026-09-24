@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, transfer_link with context %}
+
+{% block title %}{{ customer.full_name }} · BankPolicy Copilot{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url('/customers') }}">Customers</a>
+  <span aria-hidden="true">/</span>
+  <span class="breadcrumb-current mono">{{ customer.customer_id }}</span>
+</nav>
+
+<header class="page-head page-head--split">
+  <div>
+    <h1 class="page-title" data-testid="customer-name">{{ customer.full_name }}</h1>
+    <p class="page-meta mono" data-testid="customer-meta">{{ customer.customer_id }} ·
+      {{ customer.business_line | business_line }} · {{ customer.jurisdiction }}
+      {%- if customer.customer_since %} · customer since {{ customer.customer_since | date_only }}{% endif %}</p>
+  </div>
+  <a class="btn btn-outline" href="{{ url('/notifications') }}" data-testid="send-notification">Send notification</a>
+</header>
+
+<div class="grid-side">
+  <div class="stack">
+    <section class="card" data-testid="customer-details">
+      <h2 class="card-title">Details</h2>
+      <dl class="kv">
+        <dt>KYC</dt>
+        <dd>{{ badge(customer.kyc_status, 'customer-kyc-badge') }}</dd>
+        <dt>Segment</dt>
+        <dd>{{ customer.business_line | business_line }}</dd>
+        <dt>Country</dt>
+        <dd>{{ customer.country or '—' }}</dd>
+        <dt>Open cases</dt>
+        <dd>{{ open_cases }}</dd>
+      </dl>
+    </section>
+
+    <section class="card" data-testid="customer-accounts">
+      <h2 class="card-title">Accounts</h2>
+      {% for account in accounts %}
+      <div class="account-row">
+        <div>
+          <p class="account-id mono">{{ account.account_id }}</p>
+          <p class="account-number mono muted">{{ account.account_number }}</p>
+        </div>
+        <div class="account-money">
+          <p class="account-balance">{{ account.balance_minor | money(account.currency) }}</p>
+          <p class="account-status muted">{{ account.currency }} · {{ account.status }}</p>
+        </div>
+      </div>
+      {% else %}
+      <p class="card-empty muted">No accounts.</p>
+      {% endfor %}
+    </section>
+  </div>
+
+  <section class="card card--table" data-testid="customer-transfers">
+    <div class="card-head">
+      <h2>Recent transfers</h2>
+    </div>
+    {% if transfers %}
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">Transfer</th>
+          <th scope="col">Type</th>
+          <th scope="col">Amount</th>
+          <th scope="col">Beneficiary</th>
+          <th scope="col">Status</th>
+          <th scope="col">Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for transfer in transfers %}
+        <tr>
+          <td>{{ transfer_link(transfer.transfer_id) }}</td>
+          <td class="nowrap">{{ transfer.type | type_label }}</td>
+          <td class="num">{{ transfer.amount_minor | money(transfer.currency) }}</td>
+          <td>{{ transfer.beneficiary }}</td>
+          <td>{{ badge(transfer.status) }}</td>
+          <td class="muted nowrap">{{ transfer.updated_at | day_month }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="card-empty muted">No transfers.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
