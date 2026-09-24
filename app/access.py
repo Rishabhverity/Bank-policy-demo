@@ -293,3 +293,70 @@ def open_case_count(db: Session, user: SessionUser, customer_id: str) -> int:
         Customer.customer_id == customer_id, Case.status.not_in(CLOSED_CASE_STATUSES)
     )
     return _count(db, stmt)
+
+
+def visible_case(db: Session, user: SessionUser, case_id: str) -> Case | None:
+    stmt = case_query(user).where(Case.case_id == case_id).options(joinedload(Case.transfer))
+    return db.execute(stmt).unique().scalar_one_or_none()
+
+
+def list_cases(
+    db: Session,
+    user: SessionUser,
+    *,
+    status: str | None = None,
+    kind: str | None = None,
+) -> list[Case]:
+    stmt = case_query(user).options(joinedload(Case.transfer))
+    if status:
+        stmt = stmt.where(Case.status == status)
+    if kind:
+        stmt = stmt.where(Case.type == kind)
+    stmt = stmt.order_by(Case.opened_at.desc(), Case.case_id.desc()).limit(PAGE_SIZE)
+    return list(db.execute(stmt).unique().scalars())
+
+
+def open_recovery_case(db: Session, transfer_id: str) -> Case | None:
+    """BR-06: the recovery case that blocks another one on this transfer, if any.
+
+    Deliberately unscoped by entitlement: a case someone else opened still blocks.
+    """
+    stmt = (
+        select(Case)
+        .where(
+            Case.transfer_id == transfer_id,
+            Case.type == "recovery",
+            Case.status.in_(OPEN_CASE_STATUSES),
+        )
+        .order_by(Case.opened_at.desc())
+    )
+    return db.execute(stmt).scalars().first()
+
+
+def fraud_case_for(db: Session, transfer_id: str) -> Case | None:
+    """The live fraud case a flagged transfer points at."""
+    stmt = (
+        select(Case)
+        .where(Case.transfer_id == transfer_id, Case.type == "fraud")
+        .order_by(Case.opened_at.desc())
+    )
+    return db.execute(stmt).scalars().first()
+
+
+def latest_check(db: Session, transfer_id: str, performed_by: str) -> EligibilityCheck | None:
+    """This user's most recent eligibility check on the transfer."""
+    stmt = (
+        select(EligibilityCheck)
+        .where(
+            EligibilityCheck.transfer_id == transfer_id,
+            EligibilityCheck.performed_by == performed_by,
+        )
+        .order_by(EligibilityCheck.performed_at.desc(), EligibilityCheck.check_id.desc())
+    )
+    return db.execute(stmt).scalars().first()
+
+
+def display_names(db: Session) -> dict[str, str]:
+    """user_id to display name, for 'opened by Asha Rao'."""
+    rows = db.execute(select(User.user_id, User.display_name)).all()
+    return {user_id: name for user_id, name in rows}
