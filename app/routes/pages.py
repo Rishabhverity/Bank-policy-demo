@@ -29,7 +29,6 @@ STALE_FORM = "That form expired. Please try signing in again."
 
 #: Nav destinations that exist only as shell placeholders until later phases.
 PLACEHOLDER_SCREENS = {
-    "cases": "Cases",
     "notifications": "Notifications",
     "policies": "Policies",
 }

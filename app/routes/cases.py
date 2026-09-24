@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app import access, audit, clock, rules
 from app.auth import SessionUser, csrf_valid, require_user
 from app.db import get_db
-from app.models import Case
+from app.models import Case, EligibilityCheck
 from app.templating import render, url_for_path
 
 router = APIRouter(include_in_schema=False)
@@ -99,7 +99,7 @@ def _case_context(
         "customer": transfer.customer,
         "opened_by_name": names.get(case.opened_by, case.opened_by),
         "approved_by_name": names.get(case.approved_by or "", case.approved_by),
-        "check": case.eligibility_check_id and db.get(_CHECK, case.eligibility_check_id),
+        "check": check,
         "settled_days": (
             rules.day_phrase(rules.days_since(transfer.settled_at))
             if transfer.settled_at
@@ -111,7 +111,6 @@ def _case_context(
         "decision_note": case.decision_note or "",
         "error": None,
     }
-    context.pop("check") if check else None
     context.update(extra)
     return context
 

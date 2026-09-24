@@ -17,7 +17,7 @@ from app import __version__
 from app.auth import LoginRequired
 from app.config import get_settings
 from app.middleware import RequestIdMiddleware
-from app.routes import customers, health, pages, transfers
+from app.routes import cases, customers, health, pages, transfers
 from app.templating import url_for_path
 
 SESSION_COOKIE = "bp_session"
@@ -87,6 +87,7 @@ def create_app() -> FastAPI:
     application.include_router(pages.router)
     application.include_router(customers.router)
     application.include_router(transfers.router)
+    application.include_router(cases.router)
 
     static_dir = Path("static")
     if static_dir.exists():

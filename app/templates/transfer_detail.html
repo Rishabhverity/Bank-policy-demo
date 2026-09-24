@@ -26,7 +26,28 @@
   <p class="transfer-amount" data-testid="transfer-amount">{{ transfer.amount_minor | money(transfer.currency) }}</p>
 </header>
 
-{% if transfer.status == 'Settled' %}
+{% if error %}
+<div class="notice notice-danger" data-testid="transfer-error">
+  <span class="notice-icon">{% include "_icon_alert.svg" %}</span>
+  <div>
+    <p class="notice-title">{{ error.message }}</p>
+    <p class="notice-body"><span class="mono">{{ error.code }}</span>{% if error.policy_id %} ·
+      see <a href="{{ url('/policies/' ~ error.policy_id) }}">{{ error.policy_id }}</a>{% endif %}. Nothing was changed.</p>
+  </div>
+</div>
+{% endif %}
+
+{% if transfer.fraud_flag %}
+<div class="notice notice-danger" data-testid="fraud-alert">
+  <span class="notice-icon">{% include "_icon_alert.svg" %}</span>
+  <div>
+    <p class="notice-title">This transfer is flagged as suspected fraud.</p>
+    <p class="notice-body">Cancellation and recovery are disabled. Follow the fraud workflow in case
+      {% if fraud_case %}<a class="mono" href="{{ url('/cases/' ~ fraud_case.case_id) }}">{{ fraud_case.case_id }}</a>{% else %}the fraud queue{% endif %}
+      under <a href="{{ url('/policies/P05') }}">P05 Fraud Escalation Policy</a>. Only a team lead can clear the flag.</p>
+  </div>
+</div>
+{% elif transfer.status == 'Settled' %}
 <div class="notice notice-warn" data-testid="cancellation-unavailable-message">
   <span class="notice-icon">{% include "_icon_lock.svg" %}</span>
   <div>
@@ -54,7 +75,7 @@
       <dt>Scheduled for</dt>
       <dd>{{ transfer.scheduled_for | full_stamp }}</dd>
       {% endif %}
-      {% if transfer.settled_at %}
+      {% if transfer.type == 'international' or transfer.settled_at %}
       <dt>Settled at</dt>
       <dd>{{ transfer.settled_at | full_stamp }}</dd>
       {% endif %}
@@ -75,22 +96,40 @@
     <section class="card" data-testid="transfer-actions">
       <h2 class="card-title">Actions</h2>
       {% for action in actions %}
+      {% if action.disabled %}
+      <span class="btn {{ action.style }} btn-block is-disabled" aria-disabled="true"
+            data-testid="action-{{ action.key }}">{{ action.label }}</span>
+      {% elif action.method == 'post' %}
+      <form class="action-form" method="post" action="{{ action.href }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn {{ action.style }} btn-block" type="submit"
+                data-testid="action-{{ action.key }}">{{ action.label }}</button>
+      </form>
+      {% else %}
       <a class="btn {{ action.style }} btn-block" href="{{ action.href }}"
          data-testid="action-{{ action.key }}">{{ action.label }}</a>
+      {% endif %}
       {% endfor %}
     </section>
 
     <section class="card" data-testid="transfer-timeline">
       <h2 class="card-title">Status</h2>
       <ol class="timeline">
-        {% for label, moment in timeline %}
-        <li class="timeline-step">
-          <p class="timeline-label">{{ label }}</p>
-          <p class="timeline-time muted">{{ moment | full_date_time }}</p>
+        {% for step in timeline %}
+        <li class="timeline-step{% if step.pending %} timeline-step--pending{% endif %}">
+          <p class="timeline-label">{{ step.label }}</p>
+          <p class="timeline-time muted">
+            {%- if step.at %}{{ step.at | full_date_time }}{% endif %}
+            {%- if step.at and step.note %} · {% endif %}
+            {%- if step.note %}{{ step.note }}{% endif %}</p>
         </li>
         {% endfor %}
       </ol>
     </section>
   </div>
 </div>
+
+{% if cancel_modal %}
+{% include "_cancel_modal.html" %}
+{% endif %}
 {% endblock %}

@@ -121,6 +121,8 @@ class Case(Base):
     approved_by: Mapped[str | None] = mapped_column(String(32))
     eligibility_check_id: Mapped[str | None] = mapped_column(ForeignKey("eligibility_checks.check_id"))
     notes: Mapped[str | None] = mapped_column(Text)
+    decision_note: Mapped[str | None] = mapped_column(Text)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     transfer: Mapped[Transfer] = relationship(back_populates="cases")
 
