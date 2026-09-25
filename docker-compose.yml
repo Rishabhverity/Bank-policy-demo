@@ -23,7 +23,7 @@ services:
       BP_DATABASE_URL: postgresql+psycopg://bankpolicy:bankpolicy@db:5432/bankpolicy
       BP_DB_SCHEMA: bankpolicy
       BP_MODE: conventional
-      BP_FIXED_NOW: "2026-10-01T09:00:00+05:30"
+      BP_FIXED_NOW: ""
       BP_TIMEZONE: Asia/Kolkata
       BP_SECRET_KEY: dev-secret-change-me
       BP_AUTO_MIGRATE: "true"

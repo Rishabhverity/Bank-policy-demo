@@ -47,7 +47,7 @@ uvicorn app.main:app --reload --port 8080
 | `BP_DATABASE_URL` | required | SQLAlchemy URL |
 | `BP_DB_SCHEMA` | `bankpolicy` | Schema this instance owns |
 | `BP_MODE` | `conventional` | `conventional` \| `rag` \| `agent` \| `multi_agent` |
-| `BP_FIXED_NOW` | `2026-10-01T09:00:00+05:30` | Business clock; empty = real time |
+| `BP_FIXED_NOW` | empty | Business clock freeze; empty = real time |
 | `BP_TIMEZONE` | `Asia/Kolkata` | Display zone |
 | `BP_SECRET_KEY` | required | Session and API token signing key |
 | `BP_AUTO_MIGRATE` | `false` | Run migrations at startup when true |

@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     database_url: str
     db_schema: str = "bankpolicy"
     mode: Mode = "conventional"
-    fixed_now: str | None = "2026-10-01T09:00:00+05:30"
+    fixed_now: str | None = None
     timezone: str = "Asia/Kolkata"
     secret_key: str
     base_path: str = ""

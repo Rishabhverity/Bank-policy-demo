@@ -52,7 +52,8 @@ def _parse_date(value: str | None) -> date | None:
 
 
 def _label_date(value: date) -> str:
-    return f"{value:%d %b %Y}"
+    """Value for HTML date inputs (YYYY-MM-DD)."""
+    return value.isoformat()
 
 
 def _redirect(path: str, status_code: int = 303) -> RedirectResponse:

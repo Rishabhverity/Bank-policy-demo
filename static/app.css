@@ -595,6 +595,11 @@ a {
   margin-bottom: 0;
 }
 
+.filter-form input[type="date"].field {
+  min-height: 38px;
+  color-scheme: light;
+}
+
 .filter-submit {
   width: 100%;
   padding: 9px 16px;

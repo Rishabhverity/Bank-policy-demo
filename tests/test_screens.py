@@ -214,6 +214,13 @@ def test_transfer_list_shows_the_newest_rows_with_badges(asha: TestClient) -> No
 
 
 def test_transfer_list_filters(asha: TestClient) -> None:
+    listing = asha.get("/transfers").text
+    assert 'type="date"' in listing
+    assert 'data-testid="filter-date-from"' in listing
+    assert 'data-testid="filter-date-to"' in listing
+    assert 'value="2026-09-01"' in listing
+    assert 'value="2026-10-01"' in listing
+
     pending = asha.get("/transfers?status=Pending&type=&date_from=&date_to=&reference=").text
     rows = pending.split('data-testid="transfer-results"')[1]
     assert "TRF-000118" in rows
@@ -228,7 +235,7 @@ def test_transfer_list_filters(asha: TestClient) -> None:
     assert "TRF-000097" in rows
     assert "TRF-000101" not in rows
 
-    windowed = asha.get("/transfers?date_from=01+Sep+2026&date_to=01+Oct+2026").text
+    windowed = asha.get("/transfers?date_from=2026-09-01&date_to=2026-10-01").text
     rows = windowed.split('data-testid="transfer-results"')[1]
     assert "TRF-000101" in rows
     assert "TRF-000044" not in rows
