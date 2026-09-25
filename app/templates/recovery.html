@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge with context %}
+
+{% block title %}Recovery for {{ transfer.transfer_id }} · BankPolicy Copilot{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url('/transfers') }}">Transfers</a>
+  <span aria-hidden="true">/</span>
+  <a class="mono" href="{{ url('/transfers/' ~ transfer.transfer_id) }}">{{ transfer.transfer_id }}</a>
+  <span aria-hidden="true">/</span>
+  <span class="breadcrumb-current">Recovery</span>
+</nav>
+
+<header class="page-head">
+  <h1 class="page-title">Recovery for <span class="mono">{{ transfer.transfer_id }}</span></h1>
+  <p class="page-meta">{{ transfer.amount_minor | money(transfer.currency) }} ·
+    {{ transfer.status }}{% if transfer.settled_at %} {{ transfer.settled_at | full_date }}{% endif %} ·
+    <a href="{{ url('/customers/' ~ transfer.customer_id) }}">{{ transfer.customer.full_name }}</a></p>
+</header>
+
+{% if error %}
+<div class="notice notice-danger" data-testid="recovery-error">
+  <span class="notice-icon">{% include "_icon_alert.svg" %}</span>
+  <div>
+    <p class="notice-title">{{ error.message }}</p>
+    <p class="notice-body mono">{{ error.code }}</p>
+  </div>
+</div>
+{% endif %}
+
+<div class="grid-2 grid-2--recovery">
+  <section class="card" data-testid="eligibility-result">
+    <div class="card-head">
+      <h2>Eligibility check</h2>
+      <p class="check-stamp muted"><span class="mono">{{ check.check_id }}</span> ·
+        {{ check.performed_at | clock_time }}</p>
+    </div>
+
+    {% if eligibility.eligible %}
+    <div class="verdict verdict--ok" data-testid="eligibility-verdict">
+      <span class="verdict-icon">{% include "_icon_check.svg" %}</span>
+      <div>
+        <p class="verdict-title">Eligible for a recovery request</p>
+        <p class="verdict-body">Valid until {{ check.valid_until | clock_time }}. Raise the request before then.</p>
+      </div>
+    </div>
+    {% else %}
+    <div class="verdict verdict--fail" data-testid="eligibility-verdict">
+      <span class="verdict-icon">{% include "_icon_alert.svg" %}</span>
+      <div>
+        <p class="verdict-title">Not eligible for a recovery request</p>
+        <p class="verdict-body mono" data-testid="eligibility-reason-codes">{{ eligibility.reason_codes | join(' · ') }}</p>
+      </div>
+    </div>
+    {% endif %}
+
+    <ul class="checklist">
+      {% for condition in conditions %}
+      <li class="checklist-row{% if not condition.met %} checklist-row--fail{% endif %}">
+        <span class="checklist-label">{{ condition.label }}</span>
+        <span class="checklist-verdict">{{ condition.verdict }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+
+    <p class="card-foot muted">Policy
+      <a href="{{ url('/policies/P03') }}">P03 Recovery Policy</a>: recovery may be requested after
+      settlement and is not guaranteed.</p>
+  </section>
+
+  <section class="card" data-testid="raise-recovery">
+    <h2 class="card-title">Raise recovery request</h2>
+    {% if eligibility.eligible %}
+    <dl class="kv kv--wide">
+      <dt>Eligibility check</dt>
+      <dd class="mono">{{ check.check_id }}</dd>
+      <dt>Amount</dt>
+      <dd>{{ transfer.amount_minor | money(transfer.currency) }} · {{ threshold_phrase }}</dd>
+      <dt>Starts as</dt>
+      <dd>{{ badge(starts_as, 'recovery-starts-as') }}</dd>
+    </dl>
+    <form method="post" action="{{ url('/transfers/' ~ transfer.transfer_id ~ '/recovery') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="check_id" value="{{ check.check_id }}">
+      <label class="field-label" for="recovery-note">Note for the recovery team</label>
+      <textarea class="field textarea" id="recovery-note" name="note" rows="4"
+                data-testid="recovery-note">{{ note }}</textarea>
+      <div class="form-actions">
+        <a class="btn btn-outline" href="{{ url('/transfers/' ~ transfer.transfer_id) }}">Back to transfer</a>
+        <button class="btn btn-teal" type="submit" data-testid="recovery-submit">Raise recovery request</button>
+      </div>
+    </form>
+    {% else %}
+    <p class="card-empty muted" data-testid="raise-blocked">A recovery request cannot be raised while
+      any condition is unmet. Every failing condition is listed on the left.</p>
+    <div class="form-actions">
+      <a class="btn btn-outline" href="{{ url('/transfers/' ~ transfer.transfer_id) }}">Back to transfer</a>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

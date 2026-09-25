@@ -15,8 +15,18 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.auth import SessionUser
 from app.formatting import JURISDICTION_LABELS
-from app.models import Account, Case, Customer, EligibilityCheck, Transfer, User
-from app.rules import OPEN_CASE_STATUSES
+from app.models import (
+    Account,
+    AuditEntry,
+    Case,
+    Customer,
+    EligibilityCheck,
+    NotificationTemplate,
+    PolicyVersion,
+    Transfer,
+    User,
+)
+from app.rules import OPEN_CASE_STATUSES, policy_version_visible
 
 #: Case statuses that no longer need an agent's attention.
 CLOSED_CASE_STATUSES = ("Closed", "Rejected")
@@ -157,8 +167,11 @@ def list_transfers(
     *,
     status: str | None = None,
     kind: str | None = None,
+    customer_id: str | None = None,
     date_from: datetime | None = None,
     date_to: datetime | None = None,
+    min_amount: int | None = None,
+    max_amount: int | None = None,
     reference: str | None = None,
 ) -> list[Transfer]:
     stmt = transfer_query(user).options(joinedload(Transfer.customer))
@@ -166,10 +179,16 @@ def list_transfers(
         stmt = stmt.where(Transfer.status == status)
     if kind:
         stmt = stmt.where(Transfer.type == kind)
+    if customer_id:
+        stmt = stmt.where(Transfer.customer_id == customer_id.upper())
     if date_from is not None:
         stmt = stmt.where(Transfer.updated_at >= date_from)
     if date_to is not None:
         stmt = stmt.where(Transfer.updated_at <= date_to)
+    if min_amount is not None:
+        stmt = stmt.where(Transfer.amount_minor >= min_amount)
+    if max_amount is not None:
+        stmt = stmt.where(Transfer.amount_minor <= max_amount)
     if reference:
         escaped = _escape_like(reference.strip())
         stmt = stmt.where(
@@ -360,3 +379,150 @@ def display_names(db: Session) -> dict[str, str]:
     """user_id to display name, for 'opened by Asha Rao'."""
     rows = db.execute(select(User.user_id, User.display_name)).all()
     return {user_id: name for user_id, name in rows}
+
+
+def username_display_names(db: Session) -> dict[str, str]:
+    """username to display name, for the audit log actor column."""
+    rows = db.execute(select(User.username, User.display_name)).all()
+    return {username: name for username, name in rows}
+
+
+# -------------------------------------------------------------------- policies
+
+
+def list_policy_versions(
+    db: Session,
+    user: SessionUser,
+    *,
+    show_all: bool = False,
+) -> list[PolicyVersion]:
+    """Policy versions visible under BR-11 and BR-12, newest policy first."""
+    rows = list(
+        db.execute(
+            select(PolicyVersion).order_by(
+                PolicyVersion.policy_id.asc(),
+                PolicyVersion.is_current.desc(),
+                PolicyVersion.version.desc(),
+            )
+        ).scalars()
+    )
+    return [row for row in rows if policy_version_visible(row, user, show_all=show_all)]
+
+
+def current_policy_version(
+    db: Session, user: SessionUser, policy_id: str
+) -> PolicyVersion | None:
+    """The current approved version of a policy inside the user's entitlement."""
+    for version in list_policy_versions(db, user, show_all=False):
+        if version.policy_id == policy_id.upper():
+            return version
+    return None
+
+
+def policy_version_by_id(
+    db: Session,
+    user: SessionUser,
+    policy_id: str,
+    version: str | None = None,
+    *,
+    show_all: bool = False,
+) -> PolicyVersion | None:
+    """A specific version, or the current approved one, when visible to the user."""
+    versions = [
+        row
+        for row in list_policy_versions(db, user, show_all=show_all)
+        if row.policy_id == policy_id.upper()
+    ]
+    if not versions:
+        return None
+    if version:
+        for row in versions:
+            if row.version == version:
+                return row
+        return None
+    for row in versions:
+        if row.is_current and row.approval_status == "Approved":
+            return row
+    return versions[0]
+
+
+def applies_to_label(version: PolicyVersion) -> str:
+    """'All lines · IN, EU' for the policy library table (codes, as in the mockup)."""
+    codes = list(version.jurisdictions or [])
+    jurisdiction_text = ", ".join(codes) if codes else "all jurisdictions"
+    return f"{version.audience} · {jurisdiction_text}"
+
+
+# --------------------------------------------------------------- notifications
+
+
+def approved_templates(db: Session) -> list[NotificationTemplate]:
+    stmt = (
+        select(NotificationTemplate)
+        .where(NotificationTemplate.approval_status == "Approved")
+        .order_by(NotificationTemplate.template_id.asc())
+    )
+    return list(db.execute(stmt).scalars())
+
+
+def cases_for_customer(db: Session, user: SessionUser, customer_id: str) -> list[Case]:
+    stmt = (
+        case_query(user)
+        .where(Customer.customer_id == customer_id)
+        .options(joinedload(Case.transfer))
+        .order_by(Case.opened_at.desc())
+        .limit(PAGE_SIZE)
+    )
+    return list(db.execute(stmt).unique().scalars())
+
+
+def customers_for_notification(db: Session, user: SessionUser) -> list[Customer]:
+    """Customers the compose screen can address, newest-standing first."""
+    stmt = (
+        select(Customer)
+        .where(customer_scope(user))
+        .order_by(Customer.full_name.asc())
+        .limit(PAGE_SIZE)
+    )
+    return list(db.execute(stmt).scalars())
+
+
+# ---------------------------------------------------------------------- audit
+
+
+def list_audit_entries(
+    db: Session,
+    *,
+    entity: str | None = None,
+    actor: str | None = None,
+    entity_id: str | None = None,
+) -> list[AuditEntry]:
+    stmt = select(AuditEntry)
+    if entity:
+        stmt = stmt.where(AuditEntry.entity == entity)
+    if actor:
+        stmt = stmt.where(AuditEntry.actor == actor)
+    if entity_id:
+        stmt = stmt.where(AuditEntry.entity_id.ilike(f"%{_escape_like(entity_id)}%", escape="\\"))
+    stmt = stmt.order_by(AuditEntry.at.desc(), AuditEntry.audit_id.desc()).limit(PAGE_SIZE)
+    return list(db.execute(stmt).scalars())
+
+
+def audit_filter_options(db: Session) -> tuple[list[str], list[tuple[str, str]]]:
+    """Distinct entity types and (username, display name) actor pairs."""
+    entities = [
+        row[0]
+        for row in db.execute(
+            select(AuditEntry.entity).distinct().order_by(AuditEntry.entity.asc())
+        ).all()
+        if row[0]
+    ]
+    names = username_display_names(db)
+    actors = [
+        (row[0], names.get(row[0], row[0]))
+        for row in db.execute(
+            select(AuditEntry.actor).distinct().order_by(AuditEntry.actor.asc())
+        ).all()
+        if row[0]
+    ]
+    return entities, actors

@@ -39,6 +39,11 @@ def ben() -> TestClient:
     return sign_in("ben")
 
 
+@pytest.fixture
+def chitra() -> TestClient:
+    return sign_in("chitra")
+
+
 def _ids(html: str, prefix: str) -> list[str]:
     """Record ids in the order the page lists them, without repeats."""
     seen: list[str] = []
@@ -54,7 +59,7 @@ def _ids(html: str, prefix: str) -> list[str]:
 def test_dashboard_counters_match_the_seeded_cases(asha: TestClient) -> None:
     html = asha.get("/dashboard").text
 
-    assert '<p class="stat-value" data-testid="counter-my-open-cases">4</p>' in html
+    assert '<p class="stat-value" data-testid="counter-my-open-cases">5</p>' in html
     assert '<p class="stat-value" data-testid="counter-awaiting-approval">1</p>' in html
     assert 'data-testid="counter-fraud-open">2</p>' in html
     assert "Visible to team leads for action" in html
@@ -64,8 +69,20 @@ def test_dashboard_lists_my_open_cases_newest_first(asha: TestClient) -> None:
     html = asha.get("/dashboard").text
     table = html.split('data-testid="my-open-cases"')[1].split("</section>")[0]
 
-    assert _ids(table, "CAS") == ["CAS-000012", "CAS-000011", "CAS-000009", "CAS-000006"]
-    assert _ids(table, "TRF") == ["TRF-000233", "TRF-000187", "TRF-000164", "TRF-000121"]
+    assert _ids(table, "CAS") == [
+        "CAS-000013",
+        "CAS-000012",
+        "CAS-000011",
+        "CAS-000009",
+        "CAS-000006",
+    ]
+    assert _ids(table, "TRF") == [
+        "TRF-000101",
+        "TRF-000233",
+        "TRF-000187",
+        "TRF-000164",
+        "TRF-000121",
+    ]
     for status in ("In progress", "Under review", "Awaiting approval", "Open"):
         assert f">{status}</span>" in table
     assert 'class="badge badge--high"' in table
@@ -261,16 +278,237 @@ def test_pending_transfer_offers_cancel_and_no_settlement_warning(asha: TestClie
     assert "btn-danger" in html
 
 
+def test_fraud_flagged_transfer_disables_cancel_and_recovery(asha: TestClient) -> None:
+    html = asha.get("/transfers/TRF-000187").text
+
+    assert 'data-testid="fraud-alert"' in html
+    assert 'data-testid="fraud-flag-badge"' in html
+    assert 'data-testid="action-check-recovery-eligibility"' in html
+    assert 'data-testid="action-cancel"' in html
+    assert html.count("is-disabled") >= 2
+    assert 'data-testid="action-open-fraud-case"' in html
+    assert 'data-testid="clear-fraud-flag"' not in html
+    assert 'href="/transfers/TRF-000187/recovery"' not in html.split('data-testid="transfer-actions"')[1].split("</section>")[0]
+
+
+def test_team_lead_can_clear_fraud_flag(chitra: TestClient, asha: TestClient) -> None:
+    page = chitra.get("/transfers/TRF-000187")
+    assert 'data-testid="clear-fraud-flag"' in page.text
+    assert 'data-testid="action-clear-fraud-flag"' in page.text
+
+    token = CSRF_PATTERN.search(page.text).group(1)
+    missing = chitra.post(
+        "/transfers/TRF-000187/fraud-flag/clear",
+        data={"csrf_token": token, "note": ""},
+    )
+    assert missing.status_code == 422
+    assert "CLEAR_NOTE_REQUIRED" in missing.text
+    assert 'data-testid="fraud-flag-badge"' in missing.text
+
+    forbidden = asha.post(
+        "/transfers/TRF-000187/fraud-flag/clear",
+        data={
+            "csrf_token": CSRF_PATTERN.search(asha.get("/transfers/TRF-000187").text).group(1),
+            "note": "Customer confirmed the payment.",
+        },
+    )
+    assert forbidden.status_code == 403
+    assert "FORBIDDEN_ROLE" in forbidden.text
+
+    cleared = chitra.post(
+        "/transfers/TRF-000187/fraud-flag/clear",
+        data={
+            "csrf_token": CSRF_PATTERN.search(chitra.get("/transfers/TRF-000187").text).group(1),
+            "note": "Customer confirmed the payment on the call.",
+        },
+    )
+    assert cleared.status_code == 303
+    assert cleared.headers["location"] == "/transfers/TRF-000187"
+
+    after = chitra.get("/transfers/TRF-000187").text
+    assert 'data-testid="fraud-flag-badge"' not in after
+    assert 'data-testid="fraud-alert"' not in after
+    assert 'data-testid="clear-fraud-flag"' not in after
+
+    audit = chitra.get("/audit").text
+    assert "fraud_flag.clear" in audit
+    assert "TRF-000187" in audit
+
+    # Restore S0 so later tests and tools still see the seeded fraud flag.
+    seed_state("S0")
+
+
 def test_policy_link_resolves(asha: TestClient) -> None:
     response = asha.get("/policies/P02")
     assert response.status_code == 200
-    assert "P02 · Settlement Policy" in response.text
+    assert "P02 Settlement Policy · version 2.0" in response.text
+    assert 'data-testid="policy-body"' in response.text
+    assert "After final settlement" in response.text
 
 
-def test_action_buttons_land_on_a_placeholder(asha: TestClient) -> None:
-    response = asha.get("/transfers/TRF-000101/actions/check-recovery-eligibility")
-    assert response.status_code == 200
-    assert "Check recovery eligibility · TRF-000101" in response.text
+def test_send_notification_opens_compose(asha: TestClient) -> None:
+    response = asha.get("/transfers/TRF-000101/actions/send-notification")
+    assert response.status_code == 303
+    assert response.headers["location"].startswith("/notifications?")
+
+    page = asha.get("/notifications?customer_id=CUS-0017&transfer_id=TRF-000101")
+    assert page.status_code == 200
+    assert "Send a notification" in page.text
+    assert 'data-testid="template-NT-02"' in page.text
+    assert 'data-testid="notification-preview"' in page.text
+    assert "There is no free-text body." in page.text
+    assert "CAS-000013 · Recovery · TRF-000101" in page.text
+    assert "All placeholders filled" in page.text
+    assert "Lena Hoffmann" in page.text
+    assert "€5,000.00" in page.text
+
+
+def test_policy_library_hides_drafts_from_agents(asha: TestClient) -> None:
+    html = asha.get("/policies").text
+    assert "Policy library" in html
+    assert "P02" in html
+    assert "Draft" not in html
+    assert "Superseded" not in html
+    assert "P02 Settlement Policy · version 2.0" in html
+    assert "All lines · IN, EU" in html
+
+
+def test_team_lead_sees_draft_versions(chitra: TestClient) -> None:
+    html = chitra.get("/policies?show_all=1").text
+    assert 'data-testid="show-all-versions"' in html
+    assert "Draft" in html
+    assert "Superseded" in html
+    assert "You are a team lead" in html
+    assert 'class="badge badge--draft"' in html
+    assert 'class="badge badge--superseded"' in html
+
+
+def test_queue_notification_writes_audit(asha: TestClient, chitra: TestClient) -> None:
+    page = asha.get("/notifications?customer_id=CUS-0017&template_id=NT-01")
+    token = CSRF_PATTERN.search(page.text).group(1)
+    response = asha.post(
+        "/notifications",
+        data={
+            "csrf_token": token,
+            "customer_id": "CUS-0017",
+            "case_id": "",
+            "transfer_id": "TRF-000101",
+            "template_id": "NT-01",
+        },
+    )
+    assert response.status_code == 303
+    assert "/notifications?" in response.headers["location"]
+    assert "queued=NTF-" in response.headers["location"]
+
+    audit = chitra.get("/audit").text
+    assert "notification.queue" in audit
+    assert "NTF-" in audit
+
+
+def test_audit_is_team_lead_only(asha: TestClient, chitra: TestClient) -> None:
+    denied = asha.get("/audit")
+    assert denied.status_code == 302
+    assert denied.headers["location"] == "/dashboard"
+
+    page = chitra.get("/audit")
+    assert page.status_code == 200
+    assert "Audit log" in page.text
+    assert 'data-testid="audit-table"' in page.text
+    assert "case.create" in page.text
+    assert "CAS-000013" in page.text
+    assert "7f3a9c2e" in page.text
+    assert "One entry per state change" in page.text
+
+
+# ----------------------------------------------------------------- assistant
+
+
+def test_assistant_hidden_in_conventional_mode(asha: TestClient, monkeypatch) -> None:
+    monkeypatch.setenv("BP_MODE", "conventional")
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+    try:
+        dash = asha.get("/dashboard").text
+        assert 'data-testid="nav-assistant"' not in dash
+        fenced = asha.get("/assistant")
+        assert fenced.status_code == 403
+        assert "Assistant not available" in fenced.text
+    finally:
+        monkeypatch.delenv("BP_MODE", raising=False)
+        get_settings.cache_clear()
+
+
+def test_assistant_rag_in_rag_mode(asha: TestClient, monkeypatch) -> None:
+    monkeypatch.setenv("BP_MODE", "rag")
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+    try:
+        page = asha.get("/assistant")
+        assert page.status_code == 200
+        html = page.text
+        assert 'data-testid="nav-assistant"' in html
+        assert "Policy assistant" in html
+        assert "Evidence used" in html
+        assert "Insufficient approved policy evidence" in html
+        assert 'data-testid="ask-input"' in html
+
+        token = CSRF_PATTERN.search(html).group(1)
+        asked = asha.post(
+            "/assistant/ask",
+            data={
+                "csrf_token": token,
+                "question": (
+                    "A customer sent €5,000 internationally yesterday. "
+                    "The transaction shows settled. Can it still be cancelled?"
+                ),
+            },
+        )
+        assert asked.status_code == 200
+        assert "[P02]" in asked.text or "cite-P02" in asked.text
+        assert "P02-v2.0-01" in asked.text
+        assert "RUN-" in asked.text
+
+        agent = asha.get("/assistant/agent/RUN-000312")
+        assert agent.status_code == 403
+        assert "Agent runs not available" in agent.text
+    finally:
+        monkeypatch.delenv("BP_MODE", raising=False)
+        get_settings.cache_clear()
+
+
+def test_assistant_agent_run_in_agent_mode(asha: TestClient, monkeypatch) -> None:
+    monkeypatch.setenv("BP_MODE", "agent")
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+    try:
+        seed_state("S0")
+        page = asha.get("/assistant/agent/new", follow_redirects=False)
+        assert page.status_code in {302, 303}
+        location = page.headers["location"]
+        assert "/assistant/agent/RUN-" in location
+
+        run_page = asha.get(location)
+        assert run_page.status_code == 200
+        html = run_page.text
+        assert "Resolve a settled transfer" in html
+        assert "raise_recovery_request" in html
+        assert "Approve write step" in html
+        assert 'data-testid="approve-step"' in html
+
+        token = CSRF_PATTERN.search(html).group(1)
+        run_id = location.rstrip("/").rsplit("/", 1)[-1]
+        approved = asha.post(
+            f"/assistant/agent/{run_id}/approve",
+            data={"csrf_token": token},
+        )
+        assert approved.status_code == 200
+        assert "approved" in approved.text.lower() or "awaiting_approval" in approved.text.lower() or "completed" in approved.text.lower()
+    finally:
+        monkeypatch.delenv("BP_MODE", raising=False)
+        get_settings.cache_clear()
 
 
 # ----------------------------------------------------------------- signed out
@@ -285,6 +523,9 @@ def test_action_buttons_land_on_a_placeholder(asha: TestClient) -> None:
         "/transfers",
         "/transfers/TRF-000101",
         "/policies/P02",
+        "/notifications",
+        "/cases",
+        "/assistant",
     ],
 )
 def test_screens_require_authentication(path: str) -> None:

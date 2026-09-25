@@ -25,7 +25,11 @@ templates.env.filters.update(
         "full_date": formatting.full_date,
         "full_date_time": formatting.full_date_time,
         "full_stamp": formatting.full_stamp,
+        "clock_time": formatting.clock_time,
         "date_only": formatting.date_only,
+        "long_date": formatting.long_date,
+        "audit_stamp": formatting.audit_stamp,
+        "audit_payload": formatting.audit_payload,
         "badge_slug": formatting.badge_slug,
     }
 )
@@ -37,6 +41,8 @@ class NavItem:
     label: str
     href: str
     team_lead_only: bool = False
+    #: When set, the item is shown only when BP_MODE is one of these values.
+    modes: frozenset[str] | None = None
 
 
 NAV_ITEMS: tuple[NavItem, ...] = (
@@ -46,6 +52,12 @@ NAV_ITEMS: tuple[NavItem, ...] = (
     NavItem("cases", "Cases", "/cases"),
     NavItem("notifications", "Notifications", "/notifications"),
     NavItem("policies", "Policies", "/policies"),
+    NavItem(
+        "assistant",
+        "Assistant",
+        "/assistant",
+        modes=frozenset({"rag", "agent", "multi_agent"}),
+    ),
     NavItem("audit", "Audit", "/audit", team_lead_only=True),
 )
 
@@ -61,9 +73,12 @@ def url_for_path(path: str) -> str:
 def visible_nav(user: SessionUser | None, active_key: str | None) -> list[dict]:
     if user is None:
         return []
+    mode = get_settings().mode
     items = []
     for item in NAV_ITEMS:
         if item.team_lead_only and not user.is_team_lead:
+            continue
+        if item.modes is not None and mode not in item.modes:
             continue
         items.append(
             {

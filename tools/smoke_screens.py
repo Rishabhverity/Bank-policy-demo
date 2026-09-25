@@ -34,10 +34,10 @@ def main(base: str) -> int:
         dash = client.get("/dashboard")
         ok &= check("02 dashboard renders", dash.status_code == 200)
         ok &= check("02 greeting", "Good morning, Asha" in dash.text)
-        ok &= check("02 open case counter is 4", 'data-testid="counter-my-open-cases">4<' in dash.text)
+        ok &= check("02 open case counter is 5", 'data-testid="counter-my-open-cases">5<' in dash.text)
         ok &= check("02 awaiting approval is 1", 'data-testid="counter-awaiting-approval">1<' in dash.text)
         ok &= check("02 fraud counter is 2", 'data-testid="counter-fraud-open">2<' in dash.text)
-        ok &= check("02 case queue", "CAS-000012" in dash.text and "TRF-000233" in dash.text)
+        ok &= check("02 case queue", "CAS-000013" in dash.text and "TRF-000101" in dash.text)
 
         search = client.get("/customers", params={"q": "le h"})
         ok &= check("03 search renders", search.status_code == 200)
@@ -85,6 +85,17 @@ def main(base: str) -> int:
         pending = client.get("/transfers/TRF-000118")
         ok &= check("06 pending offers cancel", 'data-testid="action-cancel"' in pending.text)
 
+        notify = client.get("/notifications", params={"customer_id": "CUS-0017", "transfer_id": "TRF-000101"})
+        ok &= check("11 compose renders", notify.status_code == 200)
+        ok &= check("11 templates", 'data-testid="template-NT-02"' in notify.text)
+        ok &= check("11 no free text", "There is no free-text body." in notify.text)
+        ok &= check("11 recovery case", "CAS-000013 · Recovery · TRF-000101" in notify.text)
+
+        policies = client.get("/policies")
+        ok &= check("12 policy library", policies.status_code == 200 and "Policy library" in policies.text)
+        ok &= check("12 agents hide drafts", "Draft" not in policies.text)
+        ok &= check("12 default detail is P02", "P02 Settlement Policy · version 2.0" in policies.text)
+
         ok &= check(
             "entitlement: business customer hidden from asha",
             client.get("/customers/CUS-0005").status_code == 404,
@@ -93,6 +104,14 @@ def main(base: str) -> int:
             "entitlement: business transfer hidden from asha",
             client.get("/transfers/TRF-000063").status_code == 404,
         )
+
+    with httpx.Client(base_url=base, follow_redirects=False, timeout=10.0) as lead:
+        sign_in(lead, "chitra")
+        audit = lead.get("/audit")
+        ok &= check("13 audit for team lead", audit.status_code == 200 and "Audit log" in audit.text)
+        ok &= check("13 seeded case.create", "case.create" in audit.text and "CAS-000013" in audit.text)
+        pol = lead.get("/policies", params={"show_all": "1"})
+        ok &= check("12 team lead sees drafts", "Draft" in pol.text and "Superseded" in pol.text)
 
     with httpx.Client(base_url=base, follow_redirects=False, timeout=10.0) as ben:
         sign_in(ben, "ben")
@@ -104,9 +123,13 @@ def main(base: str) -> int:
             "entitlement: ben cannot see a retail customer",
             ben.get("/customers/CUS-0017").status_code == 404,
         )
+        ok &= check(
+            "audit redirect for cs_agent",
+            ben.get("/audit").headers.get("location") == "/dashboard",
+        )
 
     with httpx.Client(base_url=base, follow_redirects=False, timeout=10.0) as anon:
-        for path in ("/dashboard", "/customers", "/transfers", "/transfers/TRF-000101"):
+        for path in ("/dashboard", "/customers", "/transfers", "/transfers/TRF-000101", "/notifications", "/policies"):
             ok &= check(
                 f"{path} redirects when signed out",
                 anon.get(path).headers.get("location") == "/login",

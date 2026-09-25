@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}{{ heading }} · BankPolicy Copilot{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <span class="breadcrumb-current">Assistant</span>
+</nav>
+
+<header class="page-head">
+  <h1 class="page-title">{{ heading }}</h1>
+</header>
+
+<div class="notice notice-info" data-testid="assistant-fence">
+  <p class="notice-body">{{ message }}</p>
+</div>
+
+<p><a href="{{ url('/dashboard') }}">Back to dashboard</a></p>
+{% endblock %}

@@ -1,4 +1,4 @@
-"""Signed-out pages, the dashboard, and the screens still awaiting their phase."""
+"""Signed-out pages and the dashboard."""
 
 from __future__ import annotations
 
@@ -19,19 +19,12 @@ from app.auth import (
     start_session,
 )
 from app.db import get_db
-from app.models import Policy
 from app.templating import render, url_for_path
 
 router = APIRouter(include_in_schema=False)
 
 INVALID_CREDENTIALS = "Username or password is incorrect."
 STALE_FORM = "That form expired. Please try signing in again."
-
-#: Nav destinations that exist only as shell placeholders until later phases.
-PLACEHOLDER_SCREENS = {
-    "notifications": "Notifications",
-    "policies": "Policies",
-}
 
 #: How many transfers the dashboard's recently viewed card shows.
 RECENT_TRANSFERS = 4
@@ -117,47 +110,3 @@ def dashboard(
         my_cases=access.open_cases_for(db, user),
         recent_transfers=recent_transfers,
     )
-
-
-@router.get("/audit")
-def audit(request: Request, user: SessionUser = Depends(require_user)):
-    """Team leads only; other roles are sent back to their dashboard."""
-    if not user.is_team_lead:
-        return _redirect("/dashboard")
-    return render(request, "placeholder.html", user=user, active_nav="audit", heading="Audit")
-
-
-@router.get("/policies/{policy_id}")
-def policy_stub(
-    request: Request,
-    policy_id: str,
-    user: SessionUser = Depends(require_user),
-    db: Session = Depends(get_db),
-):
-    """Landing page for policy links such as P02 on the transfer screen.
-
-    The policy library itself arrives with a later phase; this shows the approved title
-    so the link on a settled transfer resolves.
-    """
-    policy = db.get(Policy, policy_id.upper())
-    heading = f"{policy.policy_id} · {policy.title}" if policy else f"Policy {policy_id}"
-    return render(
-        request,
-        "placeholder.html",
-        user=user,
-        active_nav="policies",
-        heading=heading,
-        status_code=200 if policy else 404,
-    )
-
-
-def _placeholder_view(key: str, heading: str):
-    def view(request: Request, user: SessionUser = Depends(require_user)):
-        return render(request, "placeholder.html", user=user, active_nav=key, heading=heading)
-
-    view.__name__ = f"{key}_placeholder"
-    return view
-
-
-for _key, _heading in PLACEHOLDER_SCREENS.items():
-    router.add_api_route(f"/{_key}", _placeholder_view(_key, _heading), methods=["GET"])

@@ -27,15 +27,16 @@ DEFAULT_WINDOW = timedelta(days=30)
 
 DATE_INPUT_FORMATS = ("%d %b %Y", "%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y")
 
-#: Actions that still land on a placeholder until their phase.
-STUB_ACTION_LABELS = {"send-notification": "Send notification"}
-
 #: Policy quoted when a settled transfer cannot be cancelled (BR-01, AC-2).
 SETTLEMENT_POLICY_ID = rules.POLICY_SETTLEMENT
 
 CANCELLATION_UNAVAILABLE = "Standard cancellation is not available after settlement."
 
 STALE_FORM = "That form expired. Please try again."
+
+FORBIDDEN_ROLE = "Only a team lead can clear a fraud flag."
+
+CLEAR_NOTE_REQUIRED = "A note is required when clearing the fraud flag."
 
 
 def _parse_date(value: str | None) -> date | None:
@@ -125,11 +126,16 @@ def _not_found(request: Request, user: SessionUser, transfer_id: str):
     )
 
 
-def _actions(transfer: Transfer, fraud_case: Case | None) -> list[dict[str, object]]:
+def _actions(
+    transfer: Transfer,
+    fraud_case: Case | None,
+    user: SessionUser,
+) -> list[dict[str, object]]:
     """Buttons on the detail page, primary first.
 
-    A flagged transfer keeps its Cancel button visible but disabled, so the screen shows
-    that cancellation exists and is closed to the agent (BR-09, AC-13).
+    A flagged transfer keeps Cancel and recovery visible but disabled, so the screen shows
+    that those paths exist and are closed (BR-09, AC-13). Team leads also get a clear-flag
+    control rendered separately with a required note.
     """
     recovery = {
         "key": "check-recovery-eligibility",
@@ -148,12 +154,19 @@ def _actions(transfer: Transfer, fraud_case: Case | None) -> list[dict[str, obje
         "key": "send-notification",
         "label": "Send notification",
         "style": "btn-outline",
-        "href": url_for_path(f"/transfers/{transfer.transfer_id}/actions/send-notification"),
+        "href": url_for_path(
+            f"/notifications?customer_id={transfer.customer_id}&transfer_id={transfer.transfer_id}"
+        ),
     }
 
     if transfer.fraud_flag:
         actions: list[dict[str, object]] = [
-            recovery,
+            {
+                "key": "check-recovery-eligibility",
+                "label": "Check recovery eligibility",
+                "style": "btn-teal",
+                "disabled": True,
+            },
             {
                 "key": "cancel",
                 "label": "Cancel transfer",
@@ -205,8 +218,10 @@ def _detail_context(
         "active_nav": "transfers",
         "transfer": transfer,
         "timeline": access.status_timeline(transfer, fraud_report),
-        "actions": _actions(transfer, fraud_case),
+        "actions": _actions(transfer, fraud_case, user),
         "fraud_case": fraud_case,
+        "can_clear_fraud": bool(transfer.fraud_flag and user.is_team_lead),
+        "clear_fraud_note": "",
         "cancellation_message": CANCELLATION_UNAVAILABLE,
         "settlement_policy": db.get(Policy, SETTLEMENT_POLICY_ID),
         "cancel_modal": None,
@@ -640,6 +655,66 @@ async def report_unauthorised(
     return _redirect(f"/transfers/{transfer.transfer_id}")
 
 
+@router.post("/transfers/{transfer_id}/fraud-flag/clear")
+async def clear_fraud_flag(
+    request: Request,
+    transfer_id: str,
+    user: SessionUser = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    """BR-09: a team lead clears the fraud flag with a required note. The case is unchanged."""
+    transfer = access.visible_transfer(db, user, transfer_id.upper())
+    if transfer is None:
+        return _not_found(request, user, transfer_id)
+
+    form = await request.form()
+    note = str(form.get("note") or "").strip()
+
+    def refuse(code: str, message: str, status_code: int):
+        return _detail(
+            request,
+            user,
+            db,
+            transfer,
+            status_code=status_code,
+            clear_fraud_note=note,
+            error={"code": code, "message": message, "policy_id": rules.POLICY_FRAUD},
+        )
+
+    if not user.is_team_lead:
+        return refuse("FORBIDDEN_ROLE", FORBIDDEN_ROLE, 403)
+    if not csrf_valid(request, form.get("csrf_token")):
+        return refuse("CSRF_INVALID", STALE_FORM, 400)
+    if not transfer.fraud_flag:
+        return refuse(
+            "FRAUD_FLAG_NOT_SET",
+            "This transfer is not flagged as suspected fraud.",
+            409,
+        )
+    if not note:
+        return refuse("CLEAR_NOTE_REQUIRED", CLEAR_NOTE_REQUIRED, 422)
+
+    now = clock.now()
+    transfer.fraud_flag = False
+    transfer.updated_at = now
+    audit.record(
+        db,
+        request,
+        user,
+        action="fraud_flag.clear",
+        entity="transfer",
+        entity_id=transfer.transfer_id,
+        before={"fraud_flag": True},
+        after={
+            "fraud_flag": False,
+            "note": note,
+            "policy_refs": [rules.POLICY_FRAUD],
+        },
+    )
+    db.commit()
+    return _redirect(f"/transfers/{transfer.transfer_id}")
+
+
 @router.get("/transfers/{transfer_id}/actions/{action}")
 def transfer_action_stub(
     request: Request,
@@ -648,14 +723,12 @@ def transfer_action_stub(
     user: SessionUser = Depends(require_user),
     db: Session = Depends(get_db),
 ):
-    """Landing page for the actions whose own screen is still to come."""
+    """Legacy action URLs. Send-notification now lives on /notifications."""
     transfer = access.visible_transfer(db, user, transfer_id.upper())
-    if transfer is None or action not in STUB_ACTION_LABELS:
+    if transfer is None:
         return _not_found(request, user, transfer_id)
-    return render(
-        request,
-        "placeholder.html",
-        user=user,
-        active_nav="transfers",
-        heading=f"{STUB_ACTION_LABELS[action]} · {transfer.transfer_id}",
-    )
+    if action == "send-notification":
+        return _redirect(
+            f"/notifications?customer_id={transfer.customer_id}&transfer_id={transfer.transfer_id}"
+        )
+    return _not_found(request, user, transfer_id)

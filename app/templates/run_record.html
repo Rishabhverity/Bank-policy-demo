@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}Run record {{ record.run_id }} · BankPolicy Copilot{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url('/assistant') }}">Assistant</a>
+  <span aria-hidden="true">/</span>
+  <span class="breadcrumb-current">Run {{ record.run_id }}</span>
+</nav>
+
+<header class="page-head page-head--split">
+  <div>
+    <h1 class="page-title">Run record {{ record.run_id }}</h1>
+    <p class="page-meta muted" data-testid="run-meta">{{ record.meta_line }}</p>
+  </div>
+  <div class="run-actions">
+    <button class="btn btn-outline" type="button" data-testid="assembled-prompt" disabled>
+      <span aria-hidden="true">{% include "_icon_doc.svg" %}</span>
+      Assembled prompt
+    </button>
+    <button class="btn btn-outline" type="button" data-testid="evidence-pack" disabled>
+      Evidence pack
+    </button>
+  </div>
+</header>
+
+<div class="metric-grid" data-testid="run-metrics">
+  <div class="metric-card">
+    <p class="metric-label">Validator</p>
+    <p class="metric-value metric-value--ok">{{ record.validator }}</p>
+  </div>
+  <div class="metric-card">
+    <p class="metric-label">Total time</p>
+    <p class="metric-value">{{ record.total_time }}</p>
+  </div>
+  <div class="metric-card">
+    <p class="metric-label">Tokens in / out</p>
+    <p class="metric-value">{{ record.tokens }}</p>
+  </div>
+  <div class="metric-card">
+    <p class="metric-label">Prompt version</p>
+    <p class="metric-value">{{ record.prompt_version }}</p>
+  </div>
+</div>
+
+<section class="card card--table" data-testid="run-spans">
+  <div class="card-head">
+    <h2 class="card-title">Spans</h2>
+  </div>
+  <table class="table table--spans">
+    <thead>
+      <tr>
+        <th scope="col">Stage</th>
+        <th scope="col">Component</th>
+        <th scope="col">Duration</th>
+        <th scope="col">Recorded</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for span in record.spans %}
+      <tr>
+        <td>{{ span.stage }}</td>
+        <td class="mono muted">{{ span.component }}</td>
+        <td class="mono muted nowrap">{{ span.duration }}</td>
+        <td class="mono muted">{{ span.recorded }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

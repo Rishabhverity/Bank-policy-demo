@@ -1,0 +1,39 @@
+{# Screen 07. Server-rendered over the transfer detail page: no JavaScript, and the
+   browser back button or "Keep transfer" simply returns to the plain detail page. #}
+<div class="modal-overlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cancel-modal-title"
+       data-testid="cancel-modal">
+    <h2 class="modal-title" id="cancel-modal-title">Cancel {{ transfer.transfer_id }}?</h2>
+    <p class="modal-body">{{ transfer.amount_minor | money(transfer.currency) }} to
+      {{ transfer.beneficiary.split(' · ')[0] }}. The transfer is {{ transfer.status }}, so it can
+      still be cancelled under <a href="{{ url('/policies/' ~ cancel_modal.policy_id) }}">{{ cancel_modal.policy_id }}</a>.
+      This cannot be undone.</p>
+
+    <form method="post" action="{{ cancel_modal.action }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <label class="field-label" for="cancel-reason">Reason</label>
+      <select class="field select" id="cancel-reason" name="reason" data-testid="cancel-reason">
+        {% for reason in cancel_modal.reasons %}
+        <option value="{{ reason }}"{% if cancel_modal.selected == reason %} selected{% endif %}>{{ reason }}</option>
+        {% endfor %}
+      </select>
+
+      <label class="checkbox" for="cancel-confirmed">
+        <input type="checkbox" id="cancel-confirmed" name="confirmed" value="yes"
+               data-testid="cancel-confirm">
+        <span>I confirmed the cancellation with the customer on this call.</span>
+      </label>
+
+      {% if cancel_modal.error %}
+      <p class="modal-error" data-testid="cancel-error">{{ cancel_modal.error }}</p>
+      {% endif %}
+
+      <div class="modal-actions">
+        <a class="btn btn-outline" href="{{ url('/transfers/' ~ transfer.transfer_id) }}"
+           data-testid="cancel-keep">Keep transfer</a>
+        <button class="btn btn-danger" type="submit" data-testid="cancel-submit">Cancel transfer</button>
+      </div>
+    </form>
+  </div>
+</div>

@@ -18,11 +18,26 @@ from datetime import date, datetime, timedelta, timezone
 from itertools import count
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.auth import hash_password
 from app.db import get_session_factory
-from app.models import Account, Case, Customer, Policy, Transfer, User
+from app.models import (
+    Account,
+    AuditEntry,
+    Case,
+    Chunk,
+    Customer,
+    EligibilityCheck,
+    Notification,
+    NotificationTemplate,
+    Policy,
+    PolicyVersion,
+    RunRecord,
+    Transfer,
+    User,
+)
 
 #: Shared sandbox password for every seeded user. Documented in the README.
 SANDBOX_PASSWORD = "sandbox-pass"
@@ -37,8 +52,13 @@ _TRANSFER_SEED = 20261001
 
 
 def _at(stamp: str) -> datetime:
-    """Parse 'YYYY-MM-DD HH:MM' as IST and return it as UTC."""
-    return datetime.strptime(stamp, "%Y-%m-%d %H:%M").replace(tzinfo=_IST).astimezone(timezone.utc)
+    """Parse 'YYYY-MM-DD HH:MM' or 'YYYY-MM-DD HH:MM:SS' as IST and return it as UTC."""
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
+        try:
+            return datetime.strptime(stamp, fmt).replace(tzinfo=_IST).astimezone(timezone.utc)
+        except ValueError:
+            continue
+    raise ValueError(f"Unrecognized timestamp {stamp!r}")
 
 
 def _on(stamp: str) -> date:
@@ -338,17 +358,18 @@ EXPLICIT_TRANSFERS: tuple[SeedTransfer, ...] = (
         settled_at="2026-09-29 16:40",
         updated="2026-09-29 16:40",
     ),
+    # The fraud-flagged transfer of screen 09, with its case CAS-000011.
     SeedTransfer(
         transfer_id="TRF-000187",
         account_id="ACC-00046",
         type="international",
         amount_minor=390000,
         currency="EUR",
-        beneficiary="Zephyr Traders Kft · HU",
-        beneficiary_account="HU42 1177 3016 1111 1018 0000 0000",
+        beneficiary="Baltic Parcel Hub OU · EE",
+        beneficiary_account="EE38 2200 2210 2014 5685",
         reference="INV-2026-1871",
         status="Settled",
-        created="2026-09-26 14:07",
+        created="2026-09-27 09:58",
         settled_at="2026-09-27 10:15",
         updated="2026-09-27 10:15",
         fraud_flag=True,
@@ -414,19 +435,21 @@ EXPLICIT_TRANSFERS: tuple[SeedTransfer, ...] = (
         updated="2026-09-24 12:02",
         fraud_flag=True,
     ),
+    # Above the 10,000 EUR threshold, so its recovery case waits for a team lead
+    # (screen 10).
     SeedTransfer(
         transfer_id="TRF-000164",
-        account_id="ACC-00024",
+        account_id="ACC-00023",
         type="international",
-        amount_minor=1420000,
+        amount_minor=1280000,
         currency="EUR",
-        beneficiary="Atelier Moreau SARL · FR",
-        beneficiary_account="FR76 3000 6000 0112 3456 7890 189",
+        beneficiary="Corvina Trading LLC · AE",
+        beneficiary_account="AE07 0331 2345 6789 0123 456",
         reference="INV-2026-1640",
         status="Settled",
-        created="2026-09-19 10:41",
-        settled_at="2026-09-20 13:55",
-        updated="2026-09-20 13:55",
+        created="2026-09-23 10:41",
+        settled_at="2026-09-24 13:55",
+        updated="2026-09-24 13:55",
     ),
     SeedTransfer(
         transfer_id="TRF-000121",
@@ -633,6 +656,48 @@ def build_filler_transfers() -> tuple[SeedTransfer, ...]:
 SEED_TRANSFERS: tuple[SeedTransfer, ...] = EXPLICIT_TRANSFERS + build_filler_transfers()
 
 
+# --------------------------------------------------------- eligibility checks
+
+
+@dataclass(frozen=True)
+class SeedCheck:
+    check_id: str
+    transfer_id: str
+    performed_by: str
+    performed_at: str
+    result: str = "eligible"
+    reason_codes: tuple[str, ...] = ()
+
+
+#: The checks behind the seeded recovery cases, plus one that failed. Ids are sparse
+#: because agents also run checks that never become a case, so the next check the
+#: application mints in S0 is ELC-000059.
+SEED_CHECKS: tuple[SeedCheck, ...] = (
+    SeedCheck("ELC-000012", "TRF-000060", "USR-001", "2026-07-05 10:28"),
+    SeedCheck("ELC-000014", "TRF-000061", "USR-001", "2026-07-06 09:12"),
+    SeedCheck("ELC-000031", "TRF-000044", "USR-003", "2026-09-23 16:36"),
+    SeedCheck("ELC-000036", "TRF-000121", "USR-001", "2026-09-22 10:01"),
+    SeedCheck("ELC-000039", "TRF-000063", "USR-002", "2026-09-25 11:00"),
+    SeedCheck("ELC-000040", "TRF-000064", "USR-002", "2026-09-24 12:15"),
+    SeedCheck("ELC-000041", "TRF-000164", "USR-001", "2026-09-26 15:05"),
+    SeedCheck("ELC-000049", "TRF-000064", "USR-002", "2026-09-29 09:00"),
+    SeedCheck("ELC-000053", "TRF-000233", "USR-001", "2026-09-29 15:05"),
+    SeedCheck(
+        "ELC-000057",
+        "TRF-000187",
+        "USR-001",
+        "2026-09-30 16:20",
+        "not_eligible",
+        ("FRAUD_FLAGGED",),
+    ),
+    # Behind CAS-000013 on the canonical settled transfer (compose + audit mockups).
+    SeedCheck("ELC-000058", "TRF-000101", "USR-001", "2026-10-01 09:02"),
+)
+
+#: BR-05: an eligibility check may be quoted for half an hour.
+_CHECK_VALIDITY = timedelta(minutes=30)
+
+
 # --------------------------------------------------------------------------- cases
 
 
@@ -647,35 +712,300 @@ class SeedCase:
     opened_at: str
     notes: str | None = None
     approved_by: str | None = None
+    eligibility_check_id: str | None = None
 
 
-#: Asha's dashboard counters come straight from these rows: four cases she opened and
+#: Asha's dashboard counters come straight from these rows: five cases she opened and
 #: has not closed, one of them awaiting approval, and two open fraud cases in her scope.
+#: CAS-000013 is the recovery on TRF-000101 shown in the compose-notification and audit
+#: mockups. Ben's high-threshold recovery is CAS-000015.
 SEED_CASES: tuple[SeedCase, ...] = (
-    SeedCase("CAS-000001", "recovery", "TRF-000060", "Closed", "Normal", "USR-001", "2026-07-05 10:30", "Funds returned by the beneficiary bank."),
-    SeedCase("CAS-000002", "recovery", "TRF-000061", "Rejected", "Normal", "USR-001", "2026-07-06 09:15", "Outside the recovery window.", "USR-003"),
+    SeedCase("CAS-000001", "recovery", "TRF-000060", "Closed", "Normal", "USR-001", "2026-07-05 10:30", "Funds returned by the beneficiary bank.", eligibility_check_id="ELC-000012"),
+    SeedCase("CAS-000002", "recovery", "TRF-000061", "Rejected", "Normal", "USR-001", "2026-07-06 09:15", "Outside the recovery window.", "USR-003", eligibility_check_id="ELC-000014"),
     SeedCase("CAS-000003", "fraud", "TRF-000062", "Closed", "High", "USR-003", "2026-06-22 14:02", "Customer confirmed the payment."),
-    SeedCase("CAS-000004", "recovery", "TRF-000063", "Open", "Normal", "USR-002", "2026-09-25 11:05", "Beneficiary bank contacted."),
-    SeedCase("CAS-000005", "recovery", "TRF-000064", "Closed", "Normal", "USR-002", "2026-09-24 12:20", "Recovered in full."),
-    SeedCase("CAS-000006", "recovery", "TRF-000121", "Open", "Normal", "USR-001", "2026-09-22 10:05", "Recovery request sent to the beneficiary bank."),
-    SeedCase("CAS-000007", "recovery", "TRF-000044", "In progress", "Normal", "USR-003", "2026-09-23 16:40", "Awaiting the correspondent bank."),
-    SeedCase("CAS-000009", "recovery", "TRF-000164", "Awaiting approval", "Normal", "USR-001", "2026-09-26 11:20", "Above the approval threshold; team lead to approve."),
-    SeedCase("CAS-000011", "fraud", "TRF-000187", "Under review", "High", "USR-001", "2026-09-28 09:40", "Customer reported the payment as unauthorised."),
-    SeedCase("CAS-000012", "recovery", "TRF-000233", "In progress", "Normal", "USR-001", "2026-09-29 15:10", "Beneficiary bank acknowledged the request."),
-    SeedCase("CAS-000013", "recovery", "TRF-000064", "Awaiting approval", "Normal", "USR-002", "2026-09-29 09:05", "Above the approval threshold."),
+    SeedCase("CAS-000004", "recovery", "TRF-000063", "Open", "Normal", "USR-002", "2026-09-25 11:05", "Beneficiary bank contacted.", eligibility_check_id="ELC-000039"),
+    SeedCase("CAS-000005", "recovery", "TRF-000064", "Closed", "Normal", "USR-002", "2026-09-24 12:20", "Recovered in full.", eligibility_check_id="ELC-000040"),
+    SeedCase("CAS-000006", "recovery", "TRF-000121", "Open", "Normal", "USR-001", "2026-09-22 10:05", "Recovery request sent to the beneficiary bank.", eligibility_check_id="ELC-000036"),
+    SeedCase("CAS-000007", "recovery", "TRF-000044", "In progress", "Normal", "USR-003", "2026-09-23 16:40", "Awaiting the correspondent bank.", eligibility_check_id="ELC-000031"),
+    SeedCase("CAS-000009", "recovery", "TRF-000164", "Awaiting approval", "Normal", "USR-001", "2026-09-26 15:07", "Customer sent the payment twice for the same invoice. Beneficiary unresponsive so far.", eligibility_check_id="ELC-000041"),
+    SeedCase("CAS-000011", "fraud", "TRF-000187", "Under review", "High", "USR-001", "2026-09-28 12:40", "Customer reported the payment as unauthorised."),
+    SeedCase("CAS-000012", "recovery", "TRF-000233", "In progress", "Normal", "USR-001", "2026-09-29 15:10", "Beneficiary bank acknowledged the request.", eligibility_check_id="ELC-000053"),
+    SeedCase("CAS-000013", "recovery", "TRF-000101", "Open", "Normal", "USR-001", "2026-10-01 09:04", "Recovery after settlement.", eligibility_check_id="ELC-000058"),
     SeedCase("CAS-000014", "fraud", "TRF-000205", "Open", "High", "USR-003", "2026-09-30 08:15", "Flagged by monitoring."),
+    SeedCase("CAS-000015", "recovery", "TRF-000064", "Awaiting approval", "Normal", "USR-002", "2026-09-29 09:05", "Above the approval threshold.", eligibility_check_id="ELC-000049"),
 )
 
 
 # ------------------------------------------------------------------------ policies
 
-#: Titles only. Bodies and versions belong to the policy library in a later phase.
+
+@dataclass(frozen=True)
+class SeedPolicyVersion:
+    policy_id: str
+    version: str
+    title: str
+    body: str
+    effective_from: date | None
+    effective_to: date | None
+    approval_status: str
+    audience: str
+    business_lines: tuple[str, ...]
+    jurisdictions: tuple[str, ...]
+    source_document: str | None
+    is_current: bool
+
+
+#: Titles match the policy library mockup (screen 12).
 SEED_POLICIES: tuple[tuple[str, str], ...] = (
-    ("P01", "Transfer Cancellation Policy"),
+    ("P01", "International Transfer Policy"),
     ("P02", "Settlement Policy"),
-    ("P03", "Funds Recovery Policy"),
-    ("P04", "Domestic Scheduled and Instant Transfers Policy"),
-    ("P05", "Unauthorised Transaction Policy"),
+    ("P03", "Recovery Policy"),
+    ("P04", "Domestic Transfer Policy"),
+    ("P05", "Fraud Escalation Policy"),
+)
+
+SEED_POLICY_VERSIONS: tuple[SeedPolicyVersion, ...] = (
+    SeedPolicyVersion(
+        "P01",
+        "3.1",
+        "International Transfer Policy",
+        "An international transfer may be cancelled only while its status is Pending. "
+        "Once the payment has left the bank, standard cancellation is closed.",
+        _on("2026-04-01"),
+        None,
+        "Approved",
+        "All lines",
+        (),
+        ("IN", "EU"),
+        "international-transfer-policy-v3.1.pdf",
+        True,
+    ),
+    SeedPolicyVersion(
+        "P02",
+        "2.0",
+        "Settlement Policy",
+        "After final settlement, an international transfer cannot be cancelled through "
+        "the standard cancellation process.",
+        _on("2026-06-01"),
+        None,
+        "Approved",
+        "All lines",
+        (),
+        ("IN", "EU"),
+        "settlement-policy-v2.0.pdf",
+        True,
+    ),
+    SeedPolicyVersion(
+        "P02",
+        "1.4",
+        "Settlement Policy",
+        "After settlement, cancellation is closed. Recovery may be available under P03.",
+        _on("2025-01-01"),
+        _on("2026-05-31"),
+        "Superseded",
+        "All lines",
+        (),
+        ("IN", "EU"),
+        "settlement-policy-v1.4.pdf",
+        False,
+    ),
+    SeedPolicyVersion(
+        "P03",
+        "1.2",
+        "Recovery Policy",
+        "After settlement, a recovery request may be raised. Recovery is not guaranteed. "
+        "A check must confirm the transfer is international, settled within 90 days, "
+        "unflagged, and without an open recovery case. Amounts at or above 10,000 EUR "
+        "equivalent need team-lead approval.",
+        _on("2026-02-15"),
+        None,
+        "Approved",
+        "Retail, Business",
+        ("retail", "business"),
+        ("IN", "EU"),
+        "recovery-policy-v1.2.pdf",
+        True,
+    ),
+    SeedPolicyVersion(
+        "P03",
+        "1.3",
+        "Recovery Policy",
+        "Draft revision: clarifies correspondent-bank contact windows for EU recoveries.",
+        # Drafts have no published effective window; the library shows "—" for both dates.
+        _on("2026-10-01"),
+        None,
+        "Draft",
+        "Retail, Business",
+        ("retail", "business"),
+        ("IN", "EU"),
+        None,
+        False,
+    ),
+    SeedPolicyVersion(
+        "P04",
+        "2.2",
+        "Domestic Transfer Policy",
+        "A domestic scheduled transfer may be cancelled only while Scheduled and before "
+        "its execution date. Domestic scheduled transfers may be cancelled before "
+        "execution. Domestic instant transfers cannot be cancelled.",
+        _on("2026-03-01"),
+        None,
+        "Approved",
+        "All lines",
+        (),
+        ("IN",),
+        "domestic-transfer-policy-v2.2.pdf",
+        True,
+    ),
+    SeedPolicyVersion(
+        "P05",
+        "4.0",
+        "Fraud Escalation Policy",
+        "Reporting a payment as unauthorised flags the transfer and opens a high-priority "
+        "fraud case. Cancellation and recovery stay disabled until a team lead clears the "
+        "flag.",
+        _on("2026-07-01"),
+        None,
+        "Approved",
+        "All lines",
+        (),
+        ("IN", "EU"),
+        "fraud-escalation-policy-v4.0.pdf",
+        True,
+    ),
+)
+
+
+# --------------------------------------------------------------- notifications
+
+
+@dataclass(frozen=True)
+class SeedTemplate:
+    template_id: str
+    title: str
+    body: str
+    approval_status: str = "Approved"
+
+
+#: Placeholders: {customer_name}, {case_id}, {amount}, {sent_on}, {transfer_id}.
+SEED_TEMPLATES: tuple[SeedTemplate, ...] = (
+    SeedTemplate(
+        "NT-01",
+        "Transfer cancelled",
+        "Dear {customer_name},\n\n"
+        "We have cancelled your transfer {transfer_id} for {amount}. "
+        "If you did not ask for this, contact us immediately.\n\n"
+        "BankPolicy customer service",
+    ),
+    SeedTemplate(
+        "NT-02",
+        "Recovery request raised",
+        "Dear {customer_name},\n\n"
+        "We have raised a recovery request, reference {case_id}, for your transfer of "
+        "{amount} sent on {sent_on}. Recovery after settlement is not guaranteed. "
+        "We will write to you when the case closes.\n\n"
+        "BankPolicy customer service",
+    ),
+    SeedTemplate(
+        "NT-03",
+        "Fraud report received",
+        "Dear {customer_name},\n\n"
+        "We have recorded your report that transfer {transfer_id} for {amount} was "
+        "unauthorised. Case {case_id} is open and a specialist will follow up.\n\n"
+        "BankPolicy customer service",
+    ),
+    SeedTemplate(
+        "NT-04",
+        "Case closed",
+        "Dear {customer_name},\n\n"
+        "Case {case_id} for transfer {transfer_id} ({amount}) is now closed. "
+        "Contact us if you need anything further.\n\n"
+        "BankPolicy customer service",
+    ),
+)
+
+
+# -------------------------------------------------------------------- audit log
+
+
+@dataclass(frozen=True)
+class SeedAudit:
+    audit_id: str
+    at: str
+    actor: str
+    action: str
+    entity: str
+    entity_id: str
+    request_id: str
+    before: dict | None = None
+    after: dict | None = None
+
+
+#: Rows shown on the audit-log mockup (newest first). Actors are usernames.
+SEED_AUDIT: tuple[SeedAudit, ...] = (
+    SeedAudit(
+        "AUD-000101",
+        "2026-10-01 09:04:11",
+        "asha",
+        "case.create",
+        "case",
+        "CAS-000013",
+        "7f3a9c2e",
+        after={"status": "open", "type": "recovery"},
+    ),
+    SeedAudit(
+        "AUD-000100",
+        "2026-10-01 09:02:40",
+        "asha",
+        "eligibility.check",
+        "eligibility_check",
+        "ELC-000058",
+        "6b10d4aa",
+        after={"result": "eligible"},
+    ),
+    SeedAudit(
+        "AUD-000099",
+        "2026-09-30 16:21:05",
+        "chitra",
+        "fraud_flag.clear",
+        "transfer",
+        "TRF-000150",
+        "51e2c7f0",
+        before={"fraud_flag": True},
+        after={"fraud_flag": False},
+    ),
+    SeedAudit(
+        "AUD-000098",
+        "2026-09-30 15:48:33",
+        "ben",
+        "transfer.cancel",
+        "transfer",
+        "TRF-000142",
+        "4c9a0b13",
+        before={"status": "pending"},
+        after={"status": "cancelled"},
+    ),
+    SeedAudit(
+        "AUD-000097",
+        "2026-09-30 11:10:02",
+        "asha",
+        "notification.queue",
+        "notification",
+        "NTF-000031",
+        "3e7f55d1",
+        after={"template": "NT-01"},
+    ),
+    SeedAudit(
+        "AUD-000096",
+        "2026-09-28 12:40:19",
+        "asha",
+        "fraud_report.create",
+        "case",
+        "CAS-000011",
+        "2a61c0be",
+        before={"fraud_flag": False},
+        after={"fraud_flag": True},
+    ),
 )
 
 
@@ -703,6 +1033,11 @@ def seed_users(db: Session) -> tuple[int, int]:
         user.jurisdictions = list(spec.jurisdictions)
         user.is_active = True
     return created, updated
+
+
+def _flushed(db: Session, count: int) -> int:
+    db.flush()
+    return count
 
 
 def _upsert(db: Session, model, key: str, identifier: str, values: dict):
@@ -784,6 +1119,26 @@ def seed_transfers(db: Session) -> int:
     return len(SEED_TRANSFERS)
 
 
+def seed_checks(db: Session) -> int:
+    for spec in SEED_CHECKS:
+        performed = _at(spec.performed_at)
+        _upsert(
+            db,
+            EligibilityCheck,
+            "check_id",
+            spec.check_id,
+            {
+                "transfer_id": spec.transfer_id,
+                "performed_by": spec.performed_by,
+                "performed_at": performed,
+                "result": spec.result,
+                "reason_codes": list(spec.reason_codes),
+                "valid_until": performed + _CHECK_VALIDITY,
+            },
+        )
+    return len(SEED_CHECKS)
+
+
 def seed_cases(db: Session) -> int:
     for spec in SEED_CASES:
         _upsert(
@@ -799,16 +1154,144 @@ def seed_cases(db: Session) -> int:
                 "opened_by": spec.opened_by,
                 "opened_at": _at(spec.opened_at),
                 "approved_by": spec.approved_by,
+                "eligibility_check_id": spec.eligibility_check_id,
                 "notes": spec.notes,
+                "decision_note": None,
+                "decided_at": None,
             },
         )
     return len(SEED_CASES)
+
+
+def prune(db: Session) -> int:
+    """Remove everything a session added on top of the state.
+
+    Seeding is how a sandbox is put back to S0, so cases, checks and audit entries
+    written by the application since the last seed have to go; otherwise yesterday's
+    demo would still be sitting in today's counters. Children go before parents.
+    """
+    removed = 0
+    keep_audit = {spec.audit_id for spec in SEED_AUDIT}
+    for model, column, keep in (
+        (RunRecord, RunRecord.run_id, set()),
+        (Notification, Notification.notification_id, set()),
+        (Case, Case.case_id, {spec.case_id for spec in SEED_CASES}),
+        (EligibilityCheck, EligibilityCheck.check_id, {spec.check_id for spec in SEED_CHECKS}),
+        (AuditEntry, AuditEntry.audit_id, keep_audit),
+    ):
+        result = db.execute(delete(model).where(column.not_in(keep)) if keep else delete(model))
+        removed += result.rowcount or 0
+    return removed
 
 
 def seed_policies(db: Session) -> int:
     for policy_id, title in SEED_POLICIES:
         _upsert(db, Policy, "policy_id", policy_id, {"title": title})
     return len(SEED_POLICIES)
+
+
+def seed_policy_versions(db: Session) -> int:
+    """Replace the version rows so a reseed cannot leave orphaned drafts behind."""
+    db.execute(delete(PolicyVersion))
+    for spec in SEED_POLICY_VERSIONS:
+        db.add(
+            PolicyVersion(
+                policy_id=spec.policy_id,
+                version=spec.version,
+                title=spec.title,
+                body=spec.body,
+                effective_from=spec.effective_from or _on("2026-10-01"),
+                effective_to=spec.effective_to,
+                approval_status=spec.approval_status,
+                audience=spec.audience,
+                business_lines=list(spec.business_lines),
+                jurisdictions=list(spec.jurisdictions),
+                source_document=spec.source_document,
+                is_current=spec.is_current,
+            )
+        )
+    return len(SEED_POLICY_VERSIONS)
+
+
+def seed_chunks(db: Session) -> int:
+    """Seed deterministic policy chunks for RAG retrieval (Phase B surface)."""
+    db.execute(delete(Chunk))
+    db.execute(delete(RunRecord))
+    rows = 0
+    for spec in SEED_POLICY_VERSIONS:
+        if spec.approval_status != "Approved" or not spec.is_current:
+            continue
+        # One primary chunk per current approved policy; id matches evidence labels.
+        chunk_id = f"{spec.policy_id}-v{spec.version}-01"
+        db.add(
+            Chunk(
+                chunk_id=chunk_id,
+                policy_id=spec.policy_id,
+                policy_version=spec.version,
+                body=spec.body,
+                page=1,
+                region="body",
+                metadata_json={
+                    "audience": spec.audience,
+                    "business_lines": list(spec.business_lines),
+                    "jurisdictions": list(spec.jurisdictions),
+                    "source_document": spec.source_document,
+                },
+            )
+        )
+        rows += 1
+        # Split long recovery / domestic bodies into a second chunk for top-k variety.
+        if spec.policy_id in {"P03", "P04"} and ". " in spec.body:
+            _, rest = spec.body.split(". ", 1)
+            db.add(
+                Chunk(
+                    chunk_id=f"{spec.policy_id}-v{spec.version}-02",
+                    policy_id=spec.policy_id,
+                    policy_version=spec.version,
+                    body=rest if rest.endswith(".") else rest + ".",
+                    page=1,
+                    region="body",
+                    metadata_json={"part": 2},
+                )
+            )
+            rows += 1
+    return rows
+
+
+def seed_templates(db: Session) -> int:
+    for spec in SEED_TEMPLATES:
+        _upsert(
+            db,
+            NotificationTemplate,
+            "template_id",
+            spec.template_id,
+            {
+                "title": spec.title,
+                "body": spec.body,
+                "approval_status": spec.approval_status,
+            },
+        )
+    return len(SEED_TEMPLATES)
+
+
+def seed_audit(db: Session) -> int:
+    """Replace the mockup audit rows so a reseed cannot leave stale demo entries."""
+    db.execute(delete(AuditEntry).where(AuditEntry.audit_id.in_({s.audit_id for s in SEED_AUDIT})))
+    for spec in SEED_AUDIT:
+        db.add(
+            AuditEntry(
+                audit_id=spec.audit_id,
+                at=_at(spec.at),
+                actor=spec.actor,
+                action=spec.action,
+                entity=spec.entity,
+                entity_id=spec.entity_id,
+                before=spec.before,
+                after=spec.after,
+                request_id=spec.request_id,
+            )
+        )
+    return len(SEED_AUDIT)
 
 
 def seed_state(state: str, db: Session | None = None) -> dict[str, int]:
@@ -823,11 +1306,18 @@ def seed_state(state: str, db: Session | None = None) -> dict[str, int]:
         summary = {
             "users_created": created,
             "users_updated": updated,
+            "pruned": prune(session),
             "customers": seed_customers(session),
             "accounts": seed_accounts(session),
             "transfers": seed_transfers(session),
+            # Flushed before the cases so their foreign keys resolve on a fresh database.
+            "checks": _flushed(session, seed_checks(session)),
             "cases": seed_cases(session),
             "policies": seed_policies(session),
+            "policy_versions": seed_policy_versions(session),
+            "templates": seed_templates(session),
+            "chunks": seed_chunks(session),
+            "audit": seed_audit(session),
         }
         if owns_session:
             session.commit()

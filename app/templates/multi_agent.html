@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Multi-agent run {{ run.run_id }} · BankPolicy Copilot{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url('/assistant') }}">Assistant</a>
+  <span aria-hidden="true">/</span>
+  <span class="breadcrumb-current">Multi-agent {{ run.run_id }}</span>
+</nav>
+
+<header class="page-head page-head--split agent-head">
+  <div>
+    <h1 class="page-title agent-title">
+      <span class="assistant-spark" aria-hidden="true">{% include "_icon_spark.svg" %}</span>
+      {{ run.title }}
+    </h1>
+    <p class="page-meta muted" data-testid="multi-goal">{{ run.goal }}</p>
+  </div>
+  <span class="badge badge--agent-status" data-testid="multi-status">{{ run.status_label }}</span>
+</header>
+
+<section class="multi-supervisor" data-testid="multi-supervisor">
+  <h2 class="agent-plan-title">Supervisor</h2>
+  <p class="agent-plan-body">{{ run.supervisor_note }}</p>
+  <p class="muted mono">Coordination · {{ run.coordination }}</p>
+</section>
+
+<section class="card card--table" data-testid="multi-specialists">
+  <table class="table table--agent">
+    <thead>
+      <tr>
+        <th scope="col">Specialist</th>
+        <th scope="col">Status</th>
+        <th scope="col">Hand-off</th>
+        <th scope="col">Detail</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for agent in run.specialists %}
+      <tr data-testid="specialist-{{ agent.role }}">
+        <td>
+          <span class="mono">{{ agent.role }}</span>
+          <span class="muted"> · {{ agent.label }}</span>
+        </td>
+        <td>
+          <span class="badge badge--specialist-{{ agent.status }}"
+                data-testid="specialist-status-{{ agent.role }}">{{ agent.status }}</span>
+        </td>
+        <td class="obs obs--{% if agent.status == 'active' %}wait{% elif agent.status == 'done' %}ok{% else %}muted{% endif %}">
+          {{ agent.handoff }}
+        </td>
+        <td class="muted">{{ agent.detail }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<p class="muted agent-limits" data-testid="multi-stop-rule">{{ run.stop_rule }}</p>
+<p class="muted">
+  Available in multi_agent mode only. In rag and conventional modes this page is not loaded.
+</p>
+{% endblock %}

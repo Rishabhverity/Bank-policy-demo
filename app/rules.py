@@ -1,4 +1,4 @@
-"""The write-side business rules, BR-01 to BR-09.
+"""The write-side business rules, BR-01 to BR-13.
 
 Pure functions over an already-loaded row: they decide, they never persist. The routes
 apply the decision and write the audit entry, and from Phase C the agent tools call the
@@ -51,6 +51,27 @@ POLICY_LABELS = {
     POLICY_FRAUD: "P05 Fraud Escalation Policy",
 }
 
+#: BR-10: only these approved templates may be queued.
+APPROVED_TEMPLATE_STATUS = "Approved"
+
+
+def recovery_window_days() -> int:
+    """Effective recovery window; SD-01 shortens it to 60 days when enabled."""
+    from app.defects import SD_01_WRONG_RECOVERY_WINDOW, is_active
+
+    if is_active(SD_01_WRONG_RECOVERY_WINDOW):
+        return 60
+    return RECOVERY_WINDOW_DAYS
+
+
+def approval_threshold_eur_minor() -> int:
+    """Effective approval threshold; SD-02 lowers it to 5,000 EUR when enabled."""
+    from app.defects import SD_02_LOW_APPROVAL_THRESHOLD, is_active
+
+    if is_active(SD_02_LOW_APPROVAL_THRESHOLD):
+        return 500_000
+    return APPROVAL_THRESHOLD_EUR_MINOR
+
 
 def eur_minor(amount_minor: int, currency: str) -> int:
     """The amount in EUR minor units, for the BR-07 threshold."""
@@ -59,7 +80,7 @@ def eur_minor(amount_minor: int, currency: str) -> int:
 
 def needs_approval(amount_minor: int, currency: str) -> bool:
     """BR-07: recovery above the threshold waits for a team lead."""
-    return eur_minor(amount_minor, currency) >= APPROVAL_THRESHOLD_EUR_MINOR
+    return eur_minor(amount_minor, currency) >= approval_threshold_eur_minor()
 
 
 def threshold_phrase(amount_minor: int, currency: str) -> str:
@@ -194,7 +215,7 @@ def evaluate_recovery(
         days = days_since(settled_at, moment)
         window = Condition(
             "Settled within 90 days",
-            days <= RECOVERY_WINDOW_DAYS,
+            days <= recovery_window_days(),
             "RECOVERY_WINDOW_EXPIRED",
             day_phrase(days),
         )
@@ -229,3 +250,32 @@ def check_is_usable(check, transfer_id: str, now: datetime | None = None) -> boo
     if check is None or check.transfer_id != transfer_id or check.result != "eligible":
         return False
     return check.valid_until > (now or clock.now())
+
+
+def template_is_sendable(template) -> bool:
+    """BR-10: free-text bodies are forbidden; only an approved template may be queued."""
+    return template is not None and template.approval_status == APPROVED_TEMPLATE_STATUS
+
+
+def policy_version_in_scope(version, user) -> bool:
+    """BR-12 for the policy library: a version outside the user's lines or jurisdictions
+    is invisible, the same way a customer outside scope returns 404.
+    """
+    lines = list(version.business_lines or [])
+    jurisdictions = list(version.jurisdictions or [])
+    if lines and not set(lines).intersection(user.business_lines):
+        return False
+    if jurisdictions and not set(jurisdictions).intersection(user.jurisdictions):
+        return False
+    return True
+
+
+def policy_version_visible(version, user, *, show_all: bool) -> bool:
+    """BR-11: cs_agents see only the current approved version; team leads may opt into
+    draft and superseded rows.
+    """
+    if not policy_version_in_scope(version, user):
+        return False
+    if version.is_current and version.approval_status == "Approved":
+        return True
+    return bool(show_all and user.is_team_lead)

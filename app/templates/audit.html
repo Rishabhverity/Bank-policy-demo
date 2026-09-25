@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}Audit log · BankPolicy Copilot{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <span class="breadcrumb-current">Audit</span>
+</nav>
+
+<header class="page-head">
+  <h1 class="page-title">Audit log</h1>
+</header>
+
+<section class="card filter-card">
+  <form class="filter-form filter-form--audit" method="get" action="{{ url('/audit') }}"
+        aria-label="Audit filters">
+    <div class="filter-field">
+      <label class="field-label" for="filter-entity">Entity type</label>
+      <select class="field select" id="filter-entity" name="entity" data-testid="filter-entity">
+        <option value="">Any</option>
+        {% for option in entity_options %}
+        <option value="{{ option }}"{% if filters.entity == option %} selected{% endif %}>{{ option }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="filter-field">
+      <label class="field-label" for="filter-actor">Actor</label>
+      <select class="field select" id="filter-actor" name="actor" data-testid="filter-actor">
+        <option value="">Any</option>
+        {% for value, label in actor_options %}
+        <option value="{{ value }}"{% if filters.actor == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="filter-field">
+      <label class="field-label" for="filter-entity-id">Entity id</label>
+      <input class="field" type="search" id="filter-entity-id" name="entity_id"
+             value="{{ filters.entity_id }}" placeholder="e.g. TRF-000101"
+             data-testid="filter-entity-id">
+    </div>
+    <button class="btn btn-teal filter-submit" type="submit" data-testid="filter-apply">Apply</button>
+  </form>
+</section>
+
+<section class="card card--table" data-testid="audit-table">
+  {% if entries %}
+  <table class="table table--audit">
+    <thead>
+      <tr>
+        <th scope="col">When (IST)</th>
+        <th scope="col">Actor</th>
+        <th scope="col">Action</th>
+        <th scope="col">Entity</th>
+        <th scope="col">Before</th>
+        <th scope="col">After</th>
+        <th scope="col">Request id</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for entry in entries %}
+      <tr>
+        <td class="mono muted nowrap">{{ entry.at | audit_stamp }}</td>
+        <td class="nowrap">{{ actor_name(entry.actor) }}</td>
+        <td class="mono muted">{{ entry.action }}</td>
+        <td class="mono muted">
+          {% set href = entity_href(entry.entity, entry.entity_id) %}
+          {% if href %}<a href="{{ href }}">{{ entry.entity_id }}</a>{% else %}{{ entry.entity_id }}{% endif %}
+        </td>
+        <td class="mono muted">{{ entry.before | audit_payload }}</td>
+        <td class="mono">{{ entry.after | audit_payload }}</td>
+        <td class="mono muted">{{ entry.request_id }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="card-empty muted">No audit entries match those filters.</p>
+  {% endif %}
+</section>
+
+<p class="muted audit-footnote">{{ footnote }}</p>
+{% endblock %}

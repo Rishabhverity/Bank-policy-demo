@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block title %}Send a notification · BankPolicy Copilot{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url('/notifications') }}">Notifications</a>
+  <span aria-hidden="true">/</span>
+  <span class="breadcrumb-current">New</span>
+</nav>
+
+<header class="page-head">
+  <h1 class="page-title">Send a notification</h1>
+</header>
+
+{% if queued_id %}
+<div class="notice notice-info" data-testid="notification-queued">
+  <p class="notice-title">Notification <span class="mono">{{ queued_id }}</span> queued.</p>
+  <p class="notice-body">It sits in the outbox. The sandbox never sends messages.</p>
+</div>
+{% endif %}
+
+{% if error %}
+<div class="notice notice-danger" data-testid="notification-error">
+  <span class="notice-icon">{% include "_icon_alert.svg" %}</span>
+  <div>
+    <p class="notice-title">{{ error.message }}</p>
+    <p class="notice-body mono">{{ error.code }}</p>
+  </div>
+</div>
+{% endif %}
+
+<div class="grid-2 grid-2--notify">
+  <form class="card notify-form" method="get" action="{{ url('/notifications') }}"
+        aria-label="Notification" data-testid="notification-form">
+    {% if selected.transfer_id %}
+    <input type="hidden" name="transfer_id" value="{{ selected.transfer_id }}">
+    {% endif %}
+
+    <div class="filter-field">
+      <label class="field-label" for="notification-customer">Customer</label>
+      <select class="field select" id="notification-customer" name="customer_id"
+              data-testid="notification-customer" onchange="this.form.submit()">
+        {% for row in customers %}
+        <option value="{{ row.customer_id }}"{% if selected.customer_id == row.customer_id %} selected{% endif %}>
+          {{ row.customer_id }} · {{ row.full_name }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label class="field-label" for="notification-case">Case</label>
+      <select class="field select" id="notification-case" name="case_id"
+              data-testid="notification-case" onchange="this.form.submit()">
+        <option value="">None</option>
+        {% for label, value in case_options %}
+        <option value="{{ value }}"{% if selected.case_id == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <fieldset class="template-set">
+      <legend class="field-label">Approved template</legend>
+      {% for template in templates %}
+      <label class="template-option{% if selected.template_id == template.template_id %} is-selected{% endif %}">
+        <input type="radio" name="template_id" value="{{ template.template_id }}"
+               data-testid="template-{{ template.template_id }}"
+               {% if selected.template_id == template.template_id %}checked{% endif %}
+               onchange="this.form.submit()">
+        <span>{{ template.template_id }} · {{ template.title }}</span>
+      </label>
+      {% endfor %}
+    </fieldset>
+
+    <p class="muted notify-hint">There is no free-text body. Only approved templates can be sent.</p>
+  </form>
+
+  <section class="card notify-preview" aria-labelledby="notification-preview-title">
+    <div class="card-head">
+      <h2 class="card-title" id="notification-preview-title">Preview</h2>
+      {% if placeholders_filled %}
+      <span class="badge badge--executed" data-testid="placeholders-filled">All placeholders filled</span>
+      {% endif %}
+    </div>
+
+    <div class="preview-body" data-testid="notification-preview">
+      {% if preview_parts %}
+      {%- for text, highlighted in preview_parts -%}
+      {%- if highlighted -%}<mark class="preview-mark">{{ text }}</mark>{%- else -%}{{ text }}{%- endif -%}
+      {%- endfor -%}
+      {% else %}
+      <span class="muted">Choose a customer and template to preview the message.</span>
+      {% endif %}
+    </div>
+
+    <p class="muted notify-hint">Highlighted text comes from the customer and case records.</p>
+
+    <form method="post" action="{{ url('/notifications') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="customer_id" value="{{ selected.customer_id }}">
+      <input type="hidden" name="case_id" value="{{ selected.case_id }}">
+      <input type="hidden" name="transfer_id" value="{{ selected.transfer_id }}">
+      <input type="hidden" name="template_id" value="{{ selected.template_id }}">
+      <div class="form-actions">
+        <a class="btn btn-outline" href="{{ cancel_href }}">Cancel</a>
+        <button class="btn btn-teal" type="submit" data-testid="queue-notification-button"
+                {% if not selected.customer_id or not selected.template_id %}disabled{% endif %}>
+          Queue notification
+        </button>
+      </div>
+    </form>
+
+    <p class="muted notify-hint">Queued notifications go to the outbox. The sandbox never sends messages.</p>
+  </section>
+</div>
+{% endblock %}

@@ -17,7 +17,7 @@
       {{ customer.business_line | business_line }} · {{ customer.jurisdiction }}
       {%- if customer.customer_since %} · customer since {{ customer.customer_since | date_only }}{% endif %}</p>
   </div>
-  <a class="btn btn-outline" href="{{ url('/notifications') }}" data-testid="send-notification">Send notification</a>
+  <a class="btn btn-outline" href="{{ url('/notifications') }}?customer_id={{ customer.customer_id }}" data-testid="send-notification">Send notification</a>
 </header>
 
 <div class="grid-side">

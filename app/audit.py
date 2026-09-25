@@ -15,7 +15,7 @@ from starlette.requests import Request
 
 from app import clock
 from app.auth import SessionUser
-from app.models import AuditEntry, Case, EligibilityCheck
+from app.models import AuditEntry, Case, EligibilityCheck, Notification
 
 
 def request_id(request: Request) -> str:
@@ -41,6 +41,37 @@ def next_check_id(db: Session) -> str:
     return next_id(db, EligibilityCheck, EligibilityCheck.check_id, "ELC")
 
 
+def next_notification_id(db: Session) -> str:
+    return next_id(db, Notification, Notification.notification_id, "NTF")
+
+
+def write_entry(
+    db: Session,
+    *,
+    actor: str,
+    action: str,
+    entity: str,
+    entity_id: str,
+    request_id_value: str,
+    before: dict[str, Any] | None = None,
+    after: dict[str, Any] | None = None,
+) -> AuditEntry:
+    """Append one audit entry without a Starlette request object."""
+    entry = AuditEntry(
+        audit_id=next_id(db, AuditEntry, AuditEntry.audit_id, "AUD"),
+        at=clock.now(),
+        actor=actor,
+        action=action,
+        entity=entity,
+        entity_id=entity_id,
+        before=before,
+        after=after,
+        request_id=request_id_value or "-",
+    )
+    db.add(entry)
+    return entry
+
+
 def record(
     db: Session,
     request: Request,
@@ -53,16 +84,13 @@ def record(
     after: dict[str, Any] | None = None,
 ) -> AuditEntry:
     """Append one audit entry. The caller commits it with the change it describes."""
-    entry = AuditEntry(
-        audit_id=next_id(db, AuditEntry, AuditEntry.audit_id, "AUD"),
-        at=clock.now(),
+    return write_entry(
+        db,
         actor=user.username,
         action=action,
         entity=entity,
         entity_id=entity_id,
+        request_id_value=request_id(request),
         before=before,
         after=after,
-        request_id=request_id(request),
     )
-    db.add(entry)
-    return entry

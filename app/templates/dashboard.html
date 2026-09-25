@@ -55,7 +55,7 @@
       <tbody>
         {% for case in my_cases %}
         <tr>
-          <td><a class="mono" href="{{ url('/cases') }}">{{ case.case_id }}</a></td>
+          <td><a class="mono" href="{{ url('/cases/' ~ case.case_id) }}">{{ case.case_id }}</a></td>
           <td class="nowrap">{{ case.type | title }}{% if case.priority == 'High' %} {{ badge('High') }}{% endif %}</td>
           <td>{{ transfer_link(case.transfer_id) }}</td>
           <td>{{ badge(case.status) }}</td>

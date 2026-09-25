@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, transfer_link, result_count with context %}
+
+{% block title %}Cases · BankPolicy Copilot{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <span class="breadcrumb-current">Cases</span>
+</nav>
+
+<header class="page-head">
+  <h1 class="page-title">Cases</h1>
+</header>
+
+<section class="card filter-card">
+  <form class="filter-form filter-form--cases" method="get" action="{{ url('/cases') }}">
+    <div class="filter-field">
+      <label class="field-label" for="filter-status">Status</label>
+      <select class="field select" id="filter-status" name="status" data-testid="filter-status">
+        <option value="">Any</option>
+        {% for option in status_options %}
+        <option value="{{ option }}"{% if filters.status == option %} selected{% endif %}>{{ option }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="filter-field">
+      <label class="field-label" for="filter-type">Type</label>
+      <select class="field select" id="filter-type" name="type" data-testid="filter-type">
+        <option value="">Any</option>
+        {% for value, label in type_options %}
+        <option value="{{ value }}"{% if filters.type == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="btn btn-teal filter-submit" type="submit" data-testid="filter-apply">Apply</button>
+  </form>
+</section>
+
+<section class="card card--table" data-testid="case-results">
+  {% if cases %}
+  <table class="table">
+    <thead>
+      <tr>
+        <th scope="col">Case</th>
+        <th scope="col">Type</th>
+        <th scope="col">Transfer</th>
+        <th scope="col" class="num">Amount</th>
+        <th scope="col">Status</th>
+        <th scope="col">Opened by</th>
+        <th scope="col">Opened</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for case in cases %}
+      <tr>
+        <td><a class="mono" href="{{ url('/cases/' ~ case.case_id) }}">{{ case.case_id }}</a></td>
+        <td class="nowrap">{{ case.type | title }}{% if case.priority == 'High' %} {{ badge('High') }}{% endif %}</td>
+        <td>{{ transfer_link(case.transfer_id) }}</td>
+        <td class="num">{{ case.transfer.amount_minor | money(case.transfer.currency) }}</td>
+        <td class="nowrap">{{ badge(case.status) }}</td>
+        <td class="nowrap">{{ names.get(case.opened_by, case.opened_by) }}</td>
+        <td class="muted nowrap">{{ case.opened_at | day_month }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="table-foot muted" data-testid="case-result-count">
+    {{ result_count(cases | length, page_size) }}
+  </p>
+  {% else %}
+  <p class="card-empty muted" data-testid="case-result-count">No cases match those filters.</p>
+  {% endif %}
+</section>
+{% endblock %}

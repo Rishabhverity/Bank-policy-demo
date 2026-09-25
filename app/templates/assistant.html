@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+
+{% block title %}Policy assistant · BankPolicy Copilot{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <span class="breadcrumb-current">Assistant</span>
+</nav>
+
+<div class="assistant-layout" data-testid="assistant-rag">
+  <section class="card assistant-chat" aria-labelledby="assistant-title">
+    <div class="assistant-chat-head">
+      <h1 class="assistant-title" id="assistant-title">
+        <span class="assistant-spark" aria-hidden="true">{% include "_icon_spark.svg" %}</span>
+        Policy assistant
+      </h1>
+      <p class="muted assistant-meta">
+        Answers only from approved policy
+        {% if conversation %} · conversation {{ conversation.conversation_id }}{% endif %}
+      </p>
+    </div>
+
+    {% if error %}
+    <div class="notice notice-danger">
+      <p class="notice-title">{{ error.message }}</p>
+      <p class="notice-body mono">{{ error.code }}</p>
+    </div>
+    {% endif %}
+
+    {% if conversation %}
+    <div class="chat-thread" data-testid="chat-thread">
+      <div class="chat-bubble chat-bubble--user" data-testid="chat-user">
+        {{ conversation.question }}
+      </div>
+
+      <div class="chat-turn chat-turn--assistant">
+        <div class="chat-bubble chat-bubble--assistant" data-testid="chat-assistant">
+          {{ answer_html | safe }}
+        </div>
+        <div class="chat-badges">
+          <span class="badge badge--assist-confidence">{{ conversation.confidence }}</span>
+          <span class="badge badge--assist-escalation">{{ conversation.escalation }}</span>
+          <span class="badge badge--assist-validated">{{ conversation.validation }}</span>
+        </div>
+        <div class="chat-feedback-row">
+          <a class="mono" href="{{ url('/assistant/runs/' ~ conversation.run_id) }}"
+             data-testid="run-link">Run {{ conversation.run_id }}</a>
+          <form class="chat-feedback" method="post" action="{{ url('/assistant/feedback') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <span class="muted">Was this useful?</span>
+            <button class="btn btn-outline btn-compact" type="submit" name="useful" value="yes"
+                    data-testid="feedback-yes">Yes</button>
+            <button class="btn btn-outline btn-compact" type="submit" name="useful" value="no"
+                    data-testid="feedback-no">No</button>
+          </form>
+        </div>
+        {% if feedback %}
+        <p class="muted feedback-ack" data-testid="feedback-ack">{{ feedback }}</p>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+    <div class="chat-thread" data-testid="chat-thread">
+      <p class="muted" data-testid="assistant-empty">Ask a policy question to retrieve approved evidence.</p>
+      {% if feedback %}
+      <p class="muted feedback-ack" data-testid="feedback-ack">{{ feedback }}</p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="assistant-hint" data-testid="missing-evidence-hint">
+      When evidence is missing, the assistant says exactly: {{ missing_evidence }}
+    </div>
+
+    <form class="assistant-ask" method="post" action="{{ url('/assistant/ask') }}"
+          data-testid="ask-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input class="field ask-field" type="text" name="question"
+             placeholder="Ask about an approved bank policy"
+             aria-label="Ask about an approved bank policy"
+             data-testid="ask-input">
+      <button class="btn btn-teal" type="submit" data-testid="ask-button">Ask</button>
+    </form>
+  </section>
+
+  <aside class="assistant-evidence" aria-labelledby="evidence-title">
+    <h2 class="evidence-title" id="evidence-title">Evidence used</h2>
+    <ul class="evidence-list">
+      {% if conversation %}
+      {% for chunk in conversation.evidence %}
+      <li class="evidence-card{% if not chunk.cited %} is-uncited{% endif %}"
+          id="evidence-{{ chunk.policy_id }}"
+          data-testid="evidence-{{ chunk.chunk_id }}">
+        <div class="evidence-card-head">
+          <span class="evidence-label">{{ chunk.policy_id }} · chunk {{ chunk.chunk_id }}</span>
+          <span class="evidence-rank">
+            {% if chunk.cited %}rank {{ chunk.rank }}{% else %}rank {{ chunk.rank }} · not cited{% endif %}
+          </span>
+        </div>
+        <p class="evidence-body">{{ chunk.body }}</p>
+      </li>
+      {% endfor %}
+      {% endif %}
+    </ul>
+    <dl class="evidence-meta mono">
+      <div><dt>Prompt</dt><dd>{{ conversation.prompt if conversation else "—" }}</dd></div>
+      <div><dt>Model</dt><dd>{{ conversation.model if conversation else "—" }}</dd></div>
+      <div><dt>Sampling</dt><dd>{{ conversation.sampling if conversation else "—" }}</dd></div>
+      <div><dt>Prompt tokens</dt><dd>{{ conversation.prompt_tokens if conversation else "—" }}</dd></div>
+    </dl>
+    {% if agent_mode %}
+    <p class="muted evidence-agent-link">
+      <a href="{{ url('/assistant/agent/new') }}" data-testid="start-agent-run">Start agent run</a>
+    </p>
+    {% endif %}
+    {% if multi_agent_mode %}
+    <p class="muted evidence-agent-link">
+      <a href="{{ url('/assistant/multi/new') }}" data-testid="start-multi-run">Open multi-agent run</a>
+    </p>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

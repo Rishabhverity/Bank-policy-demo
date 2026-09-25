@@ -11,6 +11,7 @@ from app import __version__
 from app.clock import format_clock_label, now
 from app.config import get_settings
 from app.db import database_reachable, migrations_current
+from app.defects import active_defects
 
 router = APIRouter(tags=["health"])
 
@@ -54,7 +55,7 @@ def version(request: Request) -> dict:
         "commit": "local",
         "mode": settings.mode,
         "state": settings.state,
-        "active_training_defects": settings.active_defects,
+        "active_training_defects": active_defects(),
         "clock": format_clock_label(),
         "fixed_now": settings.fixed_now,
         "business_now_utc": now().isoformat(),

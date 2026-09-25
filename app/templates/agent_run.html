@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}Agent run {{ run.run_id }} · BankPolicy Copilot{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url('/assistant') }}">Assistant</a>
+  <span aria-hidden="true">/</span>
+  <span class="breadcrumb-current">Agent run {{ run.run_id }}</span>
+</nav>
+
+<header class="page-head page-head--split agent-head">
+  <div>
+    <h1 class="page-title agent-title">
+      <span class="assistant-spark" aria-hidden="true">{% include "_icon_spark.svg" %}</span>
+      {{ run.title }}
+    </h1>
+    <p class="page-meta muted" data-testid="agent-goal">{{ run.goal }}</p>
+  </div>
+  <span class="badge badge--agent-status" data-testid="agent-status">{{ run.status_label }}</span>
+</header>
+
+{% if notice %}
+<div class="notice notice-{{ notice.kind }}" data-testid="agent-notice">
+  <p class="notice-title">{{ notice.message }}</p>
+</div>
+{% endif %}
+
+<section class="agent-plan" data-testid="agent-plan">
+  <h2 class="agent-plan-title">Plan, recorded before any step ran</h2>
+  <p class="agent-plan-body">{{ run.plan }}</p>
+</section>
+
+<section class="card card--table" data-testid="agent-steps">
+  <table class="table table--agent">
+    <thead>
+      <tr>
+        <th scope="col">Step</th>
+        <th scope="col">Tool</th>
+        <th scope="col">Kind</th>
+        <th scope="col">Arguments</th>
+        <th scope="col">Observation</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for step in run.steps %}
+      <tr>
+        <td class="mono">{{ step.step }}</td>
+        <td class="mono">{{ step.tool }}</td>
+        <td>
+          <span class="badge badge--tool-{{ step.kind }}">{{ step.kind }}</span>
+        </td>
+        <td class="mono muted">{{ step.arguments }}</td>
+        <td class="obs obs--{{ step.observation_tone }}">{{ step.observation }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="agent-approve" data-testid="approve-write-step">
+  <div class="agent-approve-copy">
+    <span class="agent-lock" aria-hidden="true">{% include "_icon_lock.svg" %}</span>
+    <div>
+      <p class="agent-approve-title">Approve write step {{ run.approve_step }}?</p>
+      <p class="agent-approve-body muted">{{ run.approve_summary }}</p>
+    </div>
+  </div>
+  <div class="agent-approve-actions">
+    <form method="post" action="{{ url('/assistant/agent/' ~ run.run_id ~ '/stop') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn-outline" type="submit" data-testid="stop-run">Stop run</button>
+    </form>
+    <form method="post" action="{{ url('/assistant/agent/' ~ run.run_id ~ '/approve') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn-teal" type="submit" data-testid="approve-step">Approve step</button>
+    </form>
+  </div>
+</section>
+
+<p class="muted agent-limits">{{ run.limits_note }}</p>
+{% endblock %}

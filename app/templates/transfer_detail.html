@@ -112,6 +112,24 @@
       {% endfor %}
     </section>
 
+    {% if can_clear_fraud %}
+    <section class="card" data-testid="clear-fraud-flag">
+      <h2 class="card-title">Clear fraud flag</h2>
+      <p class="muted clear-fraud-copy">Only a team lead can clear the flag under
+        <a href="{{ url('/policies/P05') }}">P05 Fraud Escalation Policy</a>. The fraud case
+        stays open for the specialist team.</p>
+      <form method="post" action="{{ url('/transfers/' ~ transfer.transfer_id ~ '/fraud-flag/clear') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label class="field-label" for="clear-fraud-note">Note</label>
+        <textarea class="field textarea" id="clear-fraud-note" name="note" rows="3"
+                  data-testid="clear-fraud-note">{{ clear_fraud_note }}</textarea>
+        <p class="field-hint muted">Required. Record why the flag is being cleared.</p>
+        <button class="btn btn-teal btn-block" type="submit"
+                data-testid="action-clear-fraud-flag">Clear fraud flag</button>
+      </form>
+    </section>
+    {% endif %}
+
     <section class="card" data-testid="transfer-timeline">
       <h2 class="card-title">Status</h2>
       <ol class="timeline">

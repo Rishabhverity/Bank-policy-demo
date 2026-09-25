@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge with context %}
+
+{% block title %}Policy library · BankPolicy Copilot{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <span class="breadcrumb-current">Policies</span>
+</nav>
+
+<header class="page-head page-head--split">
+  <h1 class="page-title">Policy library</h1>
+  {% if is_team_lead %}
+  <form class="policy-toggle" method="get" action="{{ url('/policies') }}">
+    {% if selected %}
+    <input type="hidden" name="policy" value="{{ selected.policy_id }}">
+    <input type="hidden" name="version" value="{{ selected.version }}">
+    {% endif %}
+    <label class="checkbox checkbox--inline" for="show-all-versions">
+      <input type="checkbox" id="show-all-versions" name="show_all" value="1"
+             data-testid="show-all-versions"
+             {% if show_all %}checked{% endif %}
+             onchange="this.form.submit()">
+      <span>Show draft and superseded versions</span>
+    </label>
+  </form>
+  {% endif %}
+</header>
+
+{% if is_team_lead and show_all %}
+<div class="notice notice-info" data-testid="policy-visibility-notice">{{ team_lead_notice }}</div>
+{% endif %}
+
+<section class="card card--table" data-testid="policy-table">
+  {% if versions %}
+  <table class="table">
+    <thead>
+      <tr>
+        <th scope="col">Policy</th>
+        <th scope="col">Title</th>
+        <th scope="col">Version</th>
+        <th scope="col">Effective from</th>
+        <th scope="col">Effective to</th>
+        <th scope="col">Applies to</th>
+        <th scope="col">Approval</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in versions %}
+      <tr class="{% if row.approval_status != 'Approved' %}is-muted{% endif %}{% if selected and selected.policy_id == row.policy_id and selected.version == row.version %} is-selected{% endif %}">
+        <td class="mono">
+          <a href="{{ url('/policies/' ~ row.policy_id) }}?version={{ row.version }}{% if show_all %}&amp;show_all=1{% endif %}">{{ row.policy_id }}</a>
+        </td>
+        <td class="strong">{{ row.title }}</td>
+        <td class="mono">{{ row.version }}</td>
+        <td>{% if row.approval_status == 'Draft' %}—{% else %}{{ row.effective_from | date_only }}{% endif %}</td>
+        <td>{{ row.effective_to | date_only if row.effective_to else '—' }}</td>
+        <td>{{ applies_to(row) }}</td>
+        <td>{{ badge(row.approval_status, 'policy-approval-badge') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="card-empty muted">No policies are available in your entitlement.</p>
+  {% endif %}
+</section>
+
+{% if selected %}
+<section class="card" data-testid="policy-detail">
+  <div class="card-head">
+    <h2 class="card-title">{{ selected.policy_id }} {{ selected.title }} · version {{ selected.version }}</h2>
+    {% if selected.source_document %}
+    <span class="muted">Source document {{ selected.source_document }}</span>
+    {% endif %}
+  </div>
+  <p class="policy-body" data-testid="policy-body">{{ selected.body }}</p>
+</section>
+{% endif %}
+{% endblock %}

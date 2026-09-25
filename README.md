@@ -1,6 +1,8 @@
 # BankPolicy Copilot
 
-Internal GenAI exam application for bank customer-service agents. Phase 1 delivered the foundation: PostgreSQL schema, Docker packaging, health endpoints, and configuration. Phase 2 added the sign-in screen, session authentication, and the signed-in application shell (top nav + status bar). Phase 3 adds the read side — dashboard, customer search and profile, transfers list and transfer detail — over seeded state S0 with entitlement filtering. The write side (cancellation, recovery, fraud, cases, notifications, policy library, audit) arrives in a later phase; those nav destinations are still placeholders.
+Internal GenAI exam application for bank customer-service agents. Phase A covers the
+system of record (web UI + REST API). Assistant modes add deterministic RAG (no external
+LLM) and a governed Agent Mode tool loop on the same services.
 
 ## Stack
 
@@ -15,14 +17,14 @@ Internal GenAI exam application for bank customer-service agents. Phase 1 delive
 docker compose up --build
 ```
 
-Then seed the sandbox users (`docker compose exec app python bp.py seed --state S0`) and open:
+Then seed (`docker compose exec app python bp.py seed --state S0`) and open:
 
 - http://localhost:8080/ — redirects to the sign-in screen
-- http://localhost:8080/healthz
-- http://localhost:8080/readyz
-- http://localhost:8080/version
+- http://localhost:8080/api/v1/me — REST (bearer token from `POST /api/v1/auth/token`)
+- http://localhost:8080/api/openapi.json
+- http://localhost:8080/healthz · /readyz · /version
 
-PostgreSQL is published on `localhost:5433` (`bankpolicy` / `bankpolicy` / `bankpolicy`). Port 5433 avoids clashing with a local PostgreSQL on 5432.
+PostgreSQL is on `localhost:5433` (`bankpolicy` / `bankpolicy` / `bankpolicy`).
 
 ## Local development
 
@@ -34,6 +36,7 @@ copy .env.example .env
 
 docker compose up -d db
 python bp.py migrate
+python bp.py seed --state S0
 uvicorn app.main:app --reload --port 8080
 ```
 
@@ -46,34 +49,68 @@ uvicorn app.main:app --reload --port 8080
 | `BP_MODE` | `conventional` | `conventional` \| `rag` \| `agent` \| `multi_agent` |
 | `BP_FIXED_NOW` | `2026-10-01T09:00:00+05:30` | Business clock; empty = real time |
 | `BP_TIMEZONE` | `Asia/Kolkata` | Display zone |
-| `BP_SECRET_KEY` | required | Session signing key |
+| `BP_SECRET_KEY` | required | Session and API token signing key |
 | `BP_AUTO_MIGRATE` | `false` | Run migrations at startup when true |
 | `BP_STATE` | `S0` | Named seed state |
 | `BP_LOG_LEVEL` | `info` | Log level |
+| `BP_DEFECTS` | empty | Comma-separated training defect ids (`SD-01`, `SD-02`) |
 
 The business clock is the only source of "now". Nothing else should call the system clock.
+No outbound connections except the database.
 
 ## CLI
 
 ```bash
 python bp.py migrate
-python bp.py seed --state S0     # idempotent; writes users, customers, accounts, transfers, cases, policies
+python bp.py seed --state S0
+python bp.py reset --state S0   # truncate schema content and reseed
 python bp.py db-ping
 python bp.py capabilities
 python bp.py export-requirements
 ```
 
-`reset` arrives with a later phase.
+## REST API (`/api/v1`)
+
+Auth: `POST /auth/token` (JSON or form username/password) returns a bearer token.
+`GET /me` accepts bearer or the signed session cookie.
+
+Resources: customers, transfers (+ cancel), eligibility checks, recovery cases, fraud
+report / clear flag, cases (approve / reject / transition / notes), notification
+templates / preview / create, policies, audit (team_lead).
+
+Error shape everywhere:
+
+```json
+{"error":{"code":"...","message":"...","policy_refs":["P02"],"request_id":"..."}}
+```
+
+Write paths call `app/rules.py`, `app/access.py`, and `app/audit.py` through
+`app/services/` — the same rules as the UI.
+
+## Assistant modes
+
+Set `BP_MODE=rag` or `BP_MODE=agent`.
+
+- **rag**: `POST /api/v1/assistant/ask` retrieves seeded policy chunks, returns a cited
+  answer, and persists a run record. No external LLM.
+- **agent**: `POST /api/v1/assistant/agent/runs` stores a plan, runs read tools, pauses on
+  writes; `.../approve` executes the write via real services and audit.
+- **multi_agent**: supervisor page at `/assistant/multi/{id}` with retrieval, drafting,
+  compliance and recovery specialists (seeded hand-offs). API:
+  `GET /api/v1/assistant/multi/runs/{id}`.
+- In `conventional` mode those endpoints return **404** (`MODE_FENCE`).
+
+Training defects (switchboard): set `BP_DEFECTS=SD-01` (wrong 60-day recovery window) or
+`SD-02` (5,000 EUR approval threshold). Active ids appear on `/version` and in
+`bp capabilities`.
 
 ## Package contract
 
-See [package.yaml](package.yaml). Image listens on port 8080.
+See [package.yaml](package.yaml). Modes available: conventional, rag, agent.
 
 ## Sandbox users
 
-Run `python bp.py migrate` then `python bp.py seed --state S0`. Every seeded user shares the
-sandbox password **`sandbox-pass`**. This is synthetic data in a sandbox; there is no
-password-reset flow.
+Every seeded user shares the sandbox password **`sandbox-pass`**.
 
 | Username | Password | User id | Role | Business lines | Jurisdictions | Display name |
 |---|---|---|---|---|---|---|
@@ -81,95 +118,41 @@ password-reset flow.
 | `ben` | `sandbox-pass` | USR-002 | `cs_agent` | business | EU | Ben Okafor |
 | `chitra` | `sandbox-pass` | USR-003 | `team_lead` | retail, business | IN, EU | Chitra Menon |
 
-Passwords are hashed with bcrypt (passlib). Seeding is idempotent and re-applies the sandbox
-password on every run.
-
-## Sign in and sessions
-
-- `/login` is the only anonymous page; every other page redirects there when signed out.
-- `/` redirects to `/dashboard` when signed in, otherwise to `/login`.
-- Sessions live in a signed cookie (`bp_session`, Starlette `SessionMiddleware`) and expire after
-  **30 minutes of inactivity**, measured with the business clock (`app.clock.now()`).
-- All POST forms carry a CSRF token bound to the session; a stale token re-renders the form.
-- The `Audit` nav item is visible, and `/audit` reachable, only for `team_lead`.
-
 ## Screens
 
 | Path | Screen | Notes |
 |---|---|---|
-| `/dashboard` | 02 Dashboard | Case counters, my open cases, recently viewed transfers, global search |
-| `/customers?q=` | 03 Customer search | Name, customer id or account number; entitlement banner; max 50 rows |
-| `/customers/{customer_id}` | 04 Customer profile | Details, accounts, recent transfers |
-| `/transfers` | 05 Transfers | Status, type, date and reference filters; max 50 rows |
-| `/transfers/{transfer_id}` | 06 Transfer detail | Status badge, settlement warning, details, actions, timeline |
-
-Every screen is laid out for 1280 by 800, the exam browser size.
-
-- Entitlement (BR-12) is applied in `app/access.py`; a record outside the signed-in user's
-  business lines and jurisdictions returns 404 with no hint that it exists.
-- Status labels are exactly `Pending`, `Settled`, `Scheduled`, `Executed`, `Cancelled`,
-  `Returned`, and each has its own badge class.
-- The global search box accepts a transfer id and redirects to that transfer.
-- Recently viewed transfers are tracked in the session; before anything is viewed, the
-  latest activity in scope stands in.
-- Action buttons on a transfer (`Cancel transfer`, `Check recovery eligibility`,
-  `Report as unauthorised`, `Send notification`) render as the design shows but land on a
-  placeholder page until the write side is built.
-
-Stable hooks for automated tests:
-
-| Area | Test ids |
-|---|---|
-| Shell | `app-nav`, `app-footer`, `nav-<screen>`, `user-name`, `user-entitlement`, `sign-out` |
-| Sign in | `login-username`, `login-password`, `login-error`, `login-submit` |
-| Dashboard | `dashboard-greeting`, `dashboard-counters`, `counter-my-open-cases`, `counter-awaiting-approval`, `counter-fraud-open`, `my-open-cases`, `recently-viewed-transfers`, `global-search-input`, `global-search-submit` |
-| Customers | `customer-search-input`, `customer-search-submit`, `entitlement-notice`, `customer-results`, `customer-result-count`, `customer-name`, `customer-meta`, `customer-kyc-badge`, `customer-details`, `customer-accounts`, `customer-transfers`, `send-notification` |
-| Transfers | `filter-status`, `filter-type`, `filter-date-from`, `filter-date-to`, `filter-reference`, `filter-apply`, `transfer-results`, `transfer-result-count`, `fraud-flag-badge` |
-| Transfer detail | `transfer-status-badge`, `cancellation-unavailable-message`, `transfer-amount`, `transfer-details`, `transfer-actions`, `transfer-timeline`, `action-cancel`, `action-check-recovery-eligibility`, `action-report-as-unauthorised`, `action-send-notification` |
-| Other | `screen-placeholder`, `not-found` |
+| `/dashboard` | 02 Dashboard | Case counters, my open cases, recently viewed |
+| `/customers?q=` | 03 Customer search | Entitlement-scoped; max 50 rows |
+| `/customers/{id}` | 04 Customer profile | Accounts, recent transfers |
+| `/transfers` | 05 Transfers | Filters; max 50 rows |
+| `/transfers/{id}` | 06 Transfer detail | Status badge, actions, timeline |
+| `/transfers/{id}/recovery` | 08 Recovery | Eligibility then raise case |
+| `/cases`, `/cases/{id}` | 10 Cases | Approve/reject for team leads |
+| `/notifications` | 11 Notifications | Approved templates only |
+| `/policies` | 12 Policy library | BR-11 visibility |
+| `/audit` | 13 Audit | Team lead only |
+| `/assistant` | 14 RAG assistant | rag / agent modes |
+| `/assistant/agent/{id}` | 15 Agent run | agent mode only |
 
 ## Seed state S0
 
-`python bp.py seed --state S0` is idempotent and writes:
+`python bp.py seed --state S0` (or `reset`) writes users, 40 customers, accounts,
+transfers, cases, policies, notification templates, audit rows, and policy **chunks**
+for retrieval.
 
-| Content | Volume |
-|---|---|
-| Users | 3 (`asha`, `ben`, `chitra`) |
-| Customers | 40 across retail, business and wealth in IN and EU |
-| Accounts | 68 in EUR, GBP, USD and INR |
-| Transfers | 153, every type and status label |
-| Cases | 12 recovery and fraud cases across all statuses |
-| Policies | P01 to P05 titles |
+Canonical transfer: `TRF-000101` (international, EUR 5,000, Settled 30 Sep 2026).
 
-Fixed points the screens and tests rely on:
-
-- `CUS-0017` Lena Hoffmann, retail / EU, KYC verified, customer since 14 Mar 2021, with
-  `ACC-00031` (EUR 18,420.55) and `ACC-00032` (GBP 2,106.00).
-- `TRF-000101`, the canonical transfer: international, EUR 5,000.00, settled 30 Sep 2026
-  14:12 IST, reference `INV-2026-0931`.
-- `TRF-000187` and `TRF-000205` are fraud-flagged; `TRF-000060` and `TRF-000061` settled
-  exactly 90 and 91 days before the fixed clock; `TRF-000062` has no `settled_at`;
-  `TRF-000063` and `TRF-000064` sit exactly on and just above the 10,000 EUR threshold.
-- Business-line customers such as `CUS-0005` are visible to `ben` and invisible to `asha`,
-  which is what the entitlement tests assert.
-
-## Verifying Phases 2 and 3
+## Verifying
 
 ```bash
 docker compose up -d db
 python bp.py migrate
 python bp.py seed --state S0
-python -m pytest -q                      # unit and page tests
-
-uvicorn app.main:app --port 8081         # in another shell
-python tools/smoke_login.py http://127.0.0.1:8081     # sign-in and shell
-python tools/smoke_screens.py http://127.0.0.1:8081   # screens 02 to 06
+python -m pytest -q
 ```
-
-`tools/snapshot_pages.py` writes rendered HTML for every screen into `.tmp_shots/`, plus a
-1280 by 800 PNG of each when Chrome or Edge is installed, for visual review against the
-design mockups.
 
 ## Licence
 
-Application code is written for ITB under Verity's contract. Third-party packages are MIT / BSD / Apache 2.0 / PostgreSQL licence equivalents; see [THIRD_PARTY.md](THIRD_PARTY.md).
+Application code is written for ITB under Verity's contract. Third-party packages are
+MIT / BSD / Apache 2.0 / PostgreSQL licence equivalents; see [THIRD_PARTY.md](THIRD_PARTY.md).

@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, transfer_link with context %}
+
+{% block title %}{{ case.case_id }} · BankPolicy Copilot{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url('/cases') }}">Cases</a>
+  <span aria-hidden="true">/</span>
+  <span class="breadcrumb-current mono">{{ case.case_id }}</span>
+</nav>
+
+<header class="page-head">
+  <div class="transfer-title">
+    <h1 class="page-title mono">{{ case.case_id }}</h1>
+    {{ badge(case.status, 'case-status-badge') }}
+    {%- if case.priority == 'High' %} {{ badge('High') }}{% endif %}
+  </div>
+  <p class="page-meta">{{ case.type | title }} · {{ transfer_link(case.transfer_id) }} ·
+    {{ transfer.amount_minor | money(transfer.currency) }} ·
+    <a href="{{ url('/customers/' ~ customer.customer_id) }}">{{ customer.full_name }}</a> ·
+    opened by {{ opened_by_name }} on {{ case.opened_at | day_month }}</p>
+</header>
+
+{% if error %}
+<div class="notice notice-danger" data-testid="case-error">
+  <span class="notice-icon">{% include "_icon_alert.svg" %}</span>
+  <div>
+    <p class="notice-title">{{ error.message }}</p>
+    <p class="notice-body mono">{{ error.code }}</p>
+  </div>
+</div>
+{% endif %}
+
+{% if awaiting_approval and case.type == 'recovery' %}
+<div class="notice notice-info" data-testid="approval-notice">{{ approval_notice }}</div>
+{% endif %}
+
+<div class="grid-detail grid-detail--case">
+  <section class="card" data-testid="case-record">
+    <h2 class="card-title">Case record</h2>
+    <dl class="kv kv--case">
+      {% if check %}
+      <dt>Eligibility check</dt>
+      <dd><span class="mono">{{ check.check_id }}</span> · {{ check.result }} ·
+        {{ check.performed_at | day_month_time }}</dd>
+      {% endif %}
+      {% if transfer.settled_at %}
+      <dt>Transfer settled</dt>
+      <dd>{{ transfer.settled_at | full_date }} · {{ settled_days }} before today</dd>
+      {% endif %}
+      <dt>Beneficiary</dt>
+      <dd>{{ transfer.beneficiary }}</dd>
+      <dt>Priority</dt>
+      <dd>{{ case.priority }}</dd>
+    </dl>
+
+    <h3 class="card-subtitle">Notes</h3>
+    <div class="note" data-testid="case-note">
+      <p class="note-head muted">{{ opened_by_name }} · {{ case.opened_at | day_month_time }}</p>
+      <p class="note-body">{{ case.notes or 'No notes recorded.' }}</p>
+    </div>
+    {% if case.decision_note %}
+    <div class="note" data-testid="case-decision-note">
+      <p class="note-head muted">{{ approved_by_name }} · {{ case.decided_at | day_month_time }}</p>
+      <p class="note-body">{{ case.decision_note }}</p>
+    </div>
+    {% endif %}
+  </section>
+
+  {% if awaiting_approval and can_decide %}
+  <section class="card" data-testid="case-decision">
+    <h2 class="card-title">Team lead decision</h2>
+    <form method="post" action="{{ url('/cases/' ~ case.case_id ~ '/approve') }}" id="case-approve-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label class="field-label" for="decision-note">Decision note</label>
+      <textarea class="field textarea" id="decision-note" name="decision_note" rows="4"
+                data-testid="case-decision-note-input">{{ decision_note }}</textarea>
+      <p class="field-hint muted">Required when rejecting.</p>
+      <div class="form-actions form-actions--split">
+        <button class="btn btn-teal" type="submit" data-testid="case-approve">Approve</button>
+        <button class="btn btn-outline" type="submit" data-testid="case-reject"
+                formaction="{{ url('/cases/' ~ case.case_id ~ '/reject') }}">Reject</button>
+      </div>
+    </form>
+  </section>
+  {% else %}
+  <section class="card" data-testid="case-status">
+    <h2 class="card-title">Case status</h2>
+    <dl class="kv kv--wide">
+      <dt>Status</dt>
+      <dd>{{ badge(case.status) }}</dd>
+      <dt>Opened by</dt>
+      <dd>{{ opened_by_name }} · {{ case.opened_at | day_month }}</dd>
+      {% if case.approved_by %}
+      <dt>Decided by</dt>
+      <dd>{{ approved_by_name }} · {{ case.decided_at | day_month }}</dd>
+      {% endif %}
+    </dl>
+    {% if awaiting_approval %}
+    <p class="card-foot muted" data-testid="case-decision-readonly">Only a team lead can approve or
+      reject this case.</p>
+    {% endif %}
+    <a class="btn btn-outline btn-block" href="{{ url('/transfers/' ~ case.transfer_id) }}">Open transfer</a>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

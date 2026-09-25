@@ -1,5 +1,5 @@
 name: bankpolicy-copilot
-version: 0.1.0
+version: 1.0.0
 port: 8080
 health:
   live: /healthz
@@ -10,10 +10,13 @@ interfaces:
   rest_api: /api/v1
   openapi: /api/openapi.json
 modes:
-  available: [conventional]
+  available: [conventional, rag, agent, multi_agent]
   enabled: [conventional]
 needs_model_gateway: false
 states: [S0]
+training_defects:
+  known: [SD-01, SD-02]
+  active: []
 requirements: /aut/requirements.json
 roles: [cs_agent, team_lead]
 resources:

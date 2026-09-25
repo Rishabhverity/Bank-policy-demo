@@ -14,10 +14,22 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from app import __version__
+from app.api.errors import register_exception_handlers
+from app.api.router import api_router
 from app.auth import LoginRequired
 from app.config import get_settings
 from app.middleware import RequestIdMiddleware
-from app.routes import cases, customers, health, pages, transfers
+from app.routes import (
+    assistant,
+    audit,
+    cases,
+    customers,
+    health,
+    notifications,
+    pages,
+    policies,
+    transfers,
+)
 from app.templating import url_for_path
 
 SESSION_COOKIE = "bp_session"
@@ -64,7 +76,7 @@ def create_app() -> FastAPI:
         title="BankPolicy Copilot",
         version=__version__,
         lifespan=lifespan,
-        docs_url=None,
+        docs_url="/api/docs",
         redoc_url=None,
         openapi_url="/api/openapi.json",
     )
@@ -82,12 +94,18 @@ def create_app() -> FastAPI:
         return RedirectResponse(url_for_path("/login"), status_code=302)
 
     application.add_exception_handler(LoginRequired, _login_required)
+    register_exception_handlers(application)
 
+    application.include_router(api_router)
     application.include_router(health.router)
     application.include_router(pages.router)
     application.include_router(customers.router)
     application.include_router(transfers.router)
     application.include_router(cases.router)
+    application.include_router(notifications.router)
+    application.include_router(policies.router)
+    application.include_router(audit.router)
+    application.include_router(assistant.router)
 
     static_dir = Path("static")
     if static_dir.exists():
