@@ -27,10 +27,23 @@ def next_id(db: Session, model, column, prefix: str, width: int = 6) -> str:
 
     Zero padding makes the series sort the same as a string and as a number, so the
     highest existing id is simply the largest text value.
+
+    Pending (not yet flushed) rows in this session are included, so two audit entries
+    written in one request cannot collide on the same max(id).
     """
     highest = db.execute(select(func.max(column))).scalar_one_or_none()
-    number = int(str(highest).rsplit("-", 1)[-1]) + 1 if highest else 1
-    return f"{prefix}-{number:0{width}d}"
+    number = int(str(highest).rsplit("-", 1)[-1]) if highest else 0
+    attr = column.key
+    for obj in db.new:
+        if not isinstance(obj, model):
+            continue
+        value = getattr(obj, attr, None)
+        if isinstance(value, str) and value.startswith(f"{prefix}-"):
+            try:
+                number = max(number, int(value.rsplit("-", 1)[-1]))
+            except ValueError:
+                continue
+    return f"{prefix}-{number + 1:0{width}d}"
 
 
 def next_case_id(db: Session) -> str:

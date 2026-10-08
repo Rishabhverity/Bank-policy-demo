@@ -46,23 +46,39 @@ KNOWN_STATES = ("S0",)
 
 _IST = ZoneInfo("Asia/Kolkata")
 
+#: Design-time "today" for S0. When the business clock moves, every seeded
+#: stamp shifts by the same delta so nothing lands in the future relative to now.
+_SEED_ANCHOR = date(2026, 10, 1)
+
 #: Fixed seeds for the generated filler rows.
 _ACCOUNT_SEED = 20260924
 _TRANSFER_SEED = 20261001
 
 
+def _anchor_delta() -> timedelta:
+    """Days between the design anchor and the current business date (IST)."""
+    from app.clock import now_display
+
+    return now_display().date() - _SEED_ANCHOR
+
+
 def _at(stamp: str) -> datetime:
-    """Parse 'YYYY-MM-DD HH:MM' or 'YYYY-MM-DD HH:MM:SS' as IST and return it as UTC."""
+    """Parse 'YYYY-MM-DD HH:MM' or 'YYYY-MM-DD HH:MM:SS' as IST and return it as UTC.
+
+    Stamps are authored against 1 Oct 2026; they slide with the live business clock.
+    """
     for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
         try:
-            return datetime.strptime(stamp, fmt).replace(tzinfo=_IST).astimezone(timezone.utc)
+            local = datetime.strptime(stamp, fmt).replace(tzinfo=_IST) + _anchor_delta()
+            return local.astimezone(timezone.utc)
         except ValueError:
             continue
     raise ValueError(f"Unrecognized timestamp {stamp!r}")
 
 
 def _on(stamp: str) -> date:
-    return date.fromisoformat(stamp)
+    """Calendar date authored against the S0 anchor, shifted to the live clock."""
+    return date.fromisoformat(stamp) + _anchor_delta()
 
 
 # --------------------------------------------------------------------------- users

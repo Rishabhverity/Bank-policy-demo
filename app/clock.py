@@ -48,6 +48,6 @@ def day_end(day: date) -> datetime:
 
 
 def format_clock_label() -> str:
-    """Footer clock label (date only), e.g. '01 Oct 2026 IST'."""
+    """Footer clock label with IST time, e.g. '01 Oct 2026 09:00 IST'."""
     local = now_display()
-    return local.strftime("%d %b %Y IST")
+    return local.strftime("%d %b %Y %H:%M IST")
