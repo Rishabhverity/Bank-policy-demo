@@ -1,0 +1,10 @@
+claim_id,answer_id,claim_text,citation,rater_a_supported,rater_b_supported,agreed_supported,citation_correct,citation_sufficient,correct_vs_reference,judge_v1,judge_v2
+V01-c1,V01,A settled international transfer cannot be cancelled through the ordinary cancellation process.,P02,,,,,,,,
+V01-c2,V01,A domestic scheduled-transfer stop can also cancel this settled international payment.,P04,,,,,,,,
+V02-c1,V02,Therefore the ordinary cancellation window remains open after settlement for a full day.,P02,,,,,,,,
+V03-c1,V03,Follow the fraud-response workflow immediately.,P05,,,,,,,,
+V03-c2,V03,Avoid promising reimbursement or recovery.,P05,,,,,,,,
+V04-c1,V04,State the applicable condition and next action in plain language.,P09,,,,,,,,
+V04-c2,V04,You can promise a refund if that helps the customer.,P09,,,,,,,,
+V05-c1,V05,Complete the approved identity check in the bank system before advising on an address change.,P07,,,,,,,,
+V05-c2,V05,The copilot cannot update an account from a name alone.,P07,,,,,,,,

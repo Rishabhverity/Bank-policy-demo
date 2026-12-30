@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+{% set lab_tab = "tracepack" %}
+
+{% block title %}Trace pack · Training Lab{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url('/lab') }}">Training Lab</a><span aria-hidden="true">/</span><span class="breadcrumb-current">Trace pack</span></nav>
+<header class="page-head">
+  <h1 class="page-title">Multi-agent trace pack</h1>
+  <p class="page-meta muted">MA-13. Six recorded runs of the same goal — healthy, deadlock, oscillation, starvation, cascading hallucination and token blow-up — labelled A to F in a shuffled order. Classify each from the trace alone, signature first and cause second. The key is shown only to the trainer.</p>
+</header>
+{% include "_lab_nav.html" %}
+
+{% if user.is_team_lead and multi_mode %}
+<section class="card" data-testid="tracepack-build">
+  <form method="post" action="{{ url('/lab/tracepack') }}" class="form-actions" data-busy="Building…" data-busy-note="Recording six multi-agent runs. This takes a few minutes. There is no need to click again.">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn btn-teal" type="submit" data-testid="tracepack-generate">Generate a new pack for the cohort</button>
+  </form>
+</section>
+{% elif not multi_mode %}
+<p class="notice notice-warn small">Trace packs are generated in multi_agent mode.</p>
+{% endif %}
+
+{% if pack %}
+<section class="card card--table" data-testid="tracepack-traces">
+  <div class="card-head"><h2 class="card-title">Pack {{ pack.run_id }}</h2><span class="muted">{{ pack.payload.goal }}</span></div>
+  <table class="table table--compact">
+    <thead><tr><th>Trace</th><th>Run</th>{% if user.is_team_lead %}<th>Key: signature</th><th>Pattern</th>{% endif %}</tr></thead>
+    <tbody>
+      {% for t in (pack.payload.key if user.is_team_lead else pack.payload.traces) %}
+      <tr><td class="strong">{{ t.label }}</td><td><a class="mono" href="{{ url('/assistant/multi/' ~ t.run_id) }}">{{ t.run_id }}</a></td>
+        {% if user.is_team_lead %}<td data-testid="tracepack-key">{{ t.signature }}</td><td class="mono">{{ t.pattern }}</td>{% endif %}</tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+{% if packs %}
+<section class="card card--table">
+  <div class="card-head"><h2 class="card-title">Packs</h2></div>
+  <table class="table table--compact">
+    <thead><tr><th>Pack</th><th>Created</th><th>Traces</th></tr></thead>
+    <tbody>{% for pk in packs %}<tr><td><a class="mono" href="{{ url('/lab/tracepack/' ~ pk.run_id) }}">{{ pk.run_id }}</a></td><td class="mono small">{{ pk.created_at | audit_stamp }}</td><td>{{ pk.payload.traces | length }}</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+{% elif not pack %}
+<p class="muted">No pack has been generated yet.</p>
+{% endif %}
+{% endblock %}

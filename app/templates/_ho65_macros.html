@@ -1,0 +1,51 @@
+{# HO-6.5.3 / HO-6.5.4: the room's shared Runs tab. Import with context. #}
+{% macro room_table(rows, show_variation) %}
+<div class="kb-table-scroll">
+<table class="table table--compact ho65-room">
+  <thead><tr>{% if show_variation %}<th>Variation</th>{% endif %}<th>ID</th><th>Pair</th>{% for i in range(1, ho65_runs + 1) %}<th>Run {{ i }}</th>{% endfor %}<th>Passes</th><th>Run IDs</th><th>Notes</th></tr></thead>
+  <tbody>
+    {% for row in rows %}
+    <tr data-testid="ho65-room-{{ row.case_id }}">
+      {% if show_variation %}<td class="mono">{{ row.variation }}</td>{% endif %}
+      <td class="mono strong">{{ row.base if show_variation else row.case_id }}</td>
+      <td class="small">{{ row.pairs | join(", ") }}</td>
+      {% for cell in row.cells %}<td class="ho65-cell{% if cell == 'Pass' %} ho65-pass{% elif cell == 'Fail' %} ho65-fail{% endif %}">{{ cell or "" }}</td>{% endfor %}
+      <td class="mono">{{ row.passes if row.passes is not none else "" }}</td>
+      <td class="mono small">{{ row.run_ids | join(", ") }}{% if row.extra %}<br><span class="muted">not counted: {{ row.extra | join(", ") }}</span>{% endif %}</td>
+      <td class="small">{{ row.notes | join(" · ") }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endmacro %}
+
+{% macro abstention_table(rows) %}
+{# HO-6.5.4 Abstention tab: no Passes column; the notes are what was invented. #}
+<div class="kb-table-scroll">
+<table class="table table--compact ho65-room" data-testid="ho65-abstention-table">
+  <thead><tr><th>ID</th><th>Unanswerable question</th>{% for i in range(1, ho65_runs + 1) %}<th>Run {{ i }}</th>{% endfor %}<th>Run IDs</th><th>Notes (what was invented?)</th></tr></thead>
+  <tbody>
+    {% for row in rows %}
+    <tr data-testid="ho65-room-{{ row.case_id }}">
+      <td class="mono strong">{{ row.case_id }}</td>
+      <td class="small">{{ row.text }}</td>
+      {% for cell in row.cells %}<td class="ho65-cell{% if cell == 'Correct decline' %} ho65-pass{% elif cell == 'Wrong answer' %} ho65-fail{% endif %}">{{ cell or "" }}</td>{% endfor %}
+      <td class="mono small">{{ row.run_ids | join(", ") }}{% if row.extra %}<br><span class="muted">not counted: {{ row.extra | join(", ") }}</span>{% endif %}</td>
+      <td class="small">{{ row.notes | join(" · ") }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endmacro %}
+
+{% macro requirements(items) %}
+<details class="details card" data-testid="ho65-requirements">
+  <summary>Requirements used <span class="muted small">· reference book V1.3</span></summary>
+  <table class="table table--compact">
+    <thead><tr><th>Requirement</th><th>Text</th></tr></thead>
+    <tbody>{% for r in items %}<tr><td class="mono strong">{{ r.id }}</td><td class="small">{{ r.text }}</td></tr>{% endfor %}</tbody>
+  </table>
+</details>
+{% endmacro %}

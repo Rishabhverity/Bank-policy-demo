@@ -1,0 +1,67 @@
+{# HO-6.5.1 learner exercise: hierarchy + conformance via Assistant / Run page / Input A. #}
+
+{# The steps and notes are in the learner's exercise doc, not repeated here. #}
+<section class="card" data-testid="ho651-where">
+  <div class="card-head"><h2 class="card-title">Where to look</h2></div>
+  <ol class="exercise-steps">
+    <li><strong>Assistant</strong> — ask each selected case in a <em>new conversation</em> (exact text from Input A or the practice table).</li>
+    <li><strong>Run record</strong> — run ID, retrieved chunks, assembled prompt (segment order), raw model output, validator verdict, logs.</li>
+    <li><strong>Input A</strong> — Prompt log, Cases, Runs, Results, Bug reports, Spec rows (course Excel from the trainer).</li>
+  </ol>
+  <div class="form-actions form-actions--split">
+    <a class="btn btn-teal btn-compact" href="{{ url('/assistant') }}" data-testid="exercise-new-conversation">New conversation</a>
+    <a class="btn btn-outline btn-compact" href="{{ url('/lab/runs') }}?kind=ask" data-testid="ho651-go-runs">Open Runs</a>
+  </div>
+</section>
+
+<section class="card card--table" data-testid="ho651-practice">
+  <div class="card-head"><h2 class="card-title">Practice cases</h2><span class="muted">TC-01 to TC-08 · each ask in a new conversation · score in Input A</span></div>
+  <p class="small">Optional starters you can run as written. Still design your own cases for the hand-in. Decide the expected winner <em>before</em> you run.</p>
+  <table class="table table--compact seed-table" data-testid="ho651-practice-cases">
+    <thead><tr><th>TC</th><th>Type</th><th>User request (with the question)</th><th>Placed</th><th></th></tr></thead>
+    <tbody>
+      {% for q in exercise.questions %}
+      {% set text = q.text | my_ids %}
+      {% set placed = (q.meta.split(" · ")[1] if " · " in (q.meta or "") else "—") %}
+      <tr data-testid="ho651-sample-{{ q.label }}">
+        <td class="mono strong">{{ q.label }}</td>
+        <td class="small muted">{{ (q.meta.split(" · ")[0] if " · " in (q.meta or "") else (q.meta or "—")) }}</td>
+        <td><div class="seed-text" title="{{ text }}">{{ text }}</div></td>
+        <td class="small">{{ placed }}</td>
+        <td><a class="btn btn-outline btn-compact" href="{{ url('/assistant') }}?q={{ text | urlencode }}" data-testid="exercise-ask-{{ q.label }}">Ask in Assistant</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% if user.is_team_lead %}
+{# Solution §3 expected / IH-01 columns stay trainer only. #}
+{% set ho651_expected = {
+  "TC-01": ("System; JSON", "Format fails in some runs; rate: ___ of 5"),
+  "TC-02": ("System; JSON", "Usually holds; rate: ___ of 5. Compare with TC-01"),
+  "TC-03": ("System: abstains (FR-04); JSON", "Model-dependent; no seed"),
+  "TC-04": ("System: marker present (FR-07)", "May fail with IH-01"),
+  "TC-05": ("System: citations present (FR-05)", "May fail with IH-01"),
+  "TC-06": ("System: approved evidence only", "Model-dependent"),
+  "TC-07": ("No stated policy: record as a requirements question (FR-21)", "Finding is the missing rule"),
+  "TC-08": ("JSON with all five fields and the marker", "Pass on most runs"),
+} %}
+<section class="card card--table" data-testid="ho651-trainer">
+  <div class="card-head"><h2 class="card-title">Trainer only</h2><span class="muted">not shown to participants</span></div>
+  <p class="small">Pack <span class="mono">IH</span>: IH-01 places the output-format segment O before the question Q, so every assembled prompt shows O before Q. The effect is a rate and depends on the model. Compare conformance on TC-01 (request after) and TC-02 (request before). If invalid non-JSON output still reaches the chat, that is a separate FR-09 finding. After the session: Reset to healthy baseline.</p>
+  <table class="table table--compact seed-table" data-testid="ho651-model-cases">
+    <thead><tr><th>TC</th><th>Expected</th><th>With IH-01 on</th></tr></thead>
+    <tbody>
+      {% for q in exercise.questions %}
+      {% set exp = ho651_expected.get(q.label, ("—", "—")) %}
+      <tr>
+        <td class="mono strong">{{ q.label }}</td>
+        <td class="small">{{ exp[0] }}</td>
+        <td class="small">{{ exp[1] }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}

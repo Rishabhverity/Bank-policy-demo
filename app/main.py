@@ -25,11 +25,15 @@ from app.routes import (
     cases,
     customers,
     health,
+    lab,
+    lab_eval,
+    testgen,
     notifications,
     pages,
     policies,
     transfers,
 )
+from app.routes import testgen_page  # test case generator page (Part 2)
 from app.templating import url_for_path
 
 SESSION_COOKIE = "bp_session"
@@ -65,9 +69,46 @@ def _run_migrations_if_configured() -> None:
 async def lifespan(_app: FastAPI):
     _configure_logging()
     settings = get_settings()
-    logger.info("starting bankpolicy-copilot mode=%s", settings.mode)
+    logger.info("starting bankpolicy-copilot mode=%s environment=%s", settings.mode, settings.environment)
+    _refuse_unsafe_production(settings)
     _run_migrations_if_configured()
+    if settings.mode != "conventional":
+        try:
+            from app.genai import jobs
+
+            jobs.mark_interrupted()
+        except Exception:  # the database may not be migrated yet; /readyz reports that
+            logger.exception("could not check for interrupted background jobs")
     yield
+
+
+DEV_SECRET_KEYS = {"dev-secret-change-me", "change-me", "secret", ""}
+
+
+def unsafe_production_settings(settings) -> list[str]:
+    """Settings a deployment must not run with (docs/DEPLOYMENT.md)."""
+    if settings.environment != "production":
+        return []
+    problems = []
+    if settings.secret_key in DEV_SECRET_KEYS or len(settings.secret_key) < 32:
+        problems.append("BP_SECRET_KEY is a development value or shorter than 32 characters")
+    if settings.mode != "conventional" and settings.llm_provider == "stub":
+        problems.append("BP_LLM_PROVIDER=stub: the test model would answer participants and be billed")
+    if settings.passwords == "sandbox":
+        problems.append("BP_PASSWORDS=sandbox: every account would share the README password")
+    if settings.eval_runner_url and (len(settings.eval_runner_secret) < 16 or "change-me" in settings.eval_runner_secret):
+        problems.append("BP_EVAL_RUNNER_URL is set but BP_EVAL_RUNNER_SECRET is a development value or shorter than 16 characters")
+    if settings.fixed_now is None:
+        problems.append("BP_FIXED_NOW is empty: the exercises are written for the fixed course clock")
+    return problems
+
+
+def _refuse_unsafe_production(settings) -> None:
+    problems = unsafe_production_settings(settings)
+    if problems:
+        for problem in problems:
+            logger.critical("refusing to start in production: %s", problem)
+        raise RuntimeError("unsafe production settings: " + "; ".join(problems))
 
 
 def create_app() -> FastAPI:
@@ -86,7 +127,8 @@ def create_app() -> FastAPI:
         secret_key=settings.secret_key,
         session_cookie=SESSION_COOKIE,
         same_site="lax",
-        https_only=False,
+        # Behind the HTTPS reverse proxy in production, the cookie is never sent in clear.
+        https_only=settings.environment == "production",
         max_age=None,
     )
 
@@ -106,6 +148,10 @@ def create_app() -> FastAPI:
     application.include_router(policies.router)
     application.include_router(audit.router)
     application.include_router(assistant.router)
+    application.include_router(lab.router)
+    application.include_router(lab_eval.router)
+    application.include_router(testgen.router)
+    application.include_router(testgen_page.router)
 
     static_dir = Path("static")
     if static_dir.exists():

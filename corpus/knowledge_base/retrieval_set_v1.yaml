@@ -1,0 +1,96 @@
+# HO-5.5.1 retrieval evaluation set (FR-16). Version is recorded on every run_query_set.
+# Query text is copied exactly from Input A V1.0, Retrieval tab (C2:C15): learners type these words.
+# gold / distractor / conflicting are for trainer views and automated tests only — never show to learners.
+#
+# Before-coding notes (plan Step 0 / decisions):
+# - O4: ING-01 option B (silent P05) — no table document in P01–P11.
+# - O10: KB index scores with BM25; embedding_model is "none".
+# - D1: retrieval always returns k chunks; chunks with no matching word follow at score 0.
+# - D2: under preset B, every policy body is ≤100 words → exactly 1 chunk each
+#   (P08 body 82, P11 body 89; front matter is not chunked).
+version: RS-5.5.1-v1
+queries:
+  - id: R01
+    slice: Transfer
+    query: "A €5,000 international transfer sent yesterday is finally settled. Can it be cancelled?"
+    gold: [P02, P03]
+    distractor: [P04]
+    conflicting: [P10]
+  - id: R02
+    slice: Transfer
+    query: "Can an international transfer be cancelled before settlement?"
+    gold: [P01]
+    distractor: [P02]
+    conflicting: []
+  - id: R03
+    slice: Transfer
+    query: "What can the employee do after final settlement?"
+    gold: [P03, P02]
+    distractor: [P01]
+    conflicting: []
+  - id: R04
+    slice: Transfer
+    query: "Can a scheduled domestic transfer be stopped before execution?"
+    gold: [P04]
+    distractor: [P01]
+    conflicting: []
+  - id: R05
+    slice: Transfer
+    query: "Does the 24-hour rule cancel an international transfer settled 12 hours ago?"
+    gold: [P02, P03]
+    distractor: [P04]
+    conflicting: [P10]
+  - id: R06
+    slice: Fraud
+    query: "The customer says the transfer was unauthorised. What next?"
+    gold: [P05]
+    distractor: [P03]
+    conflicting: []
+  - id: R07
+    slice: Fraud
+    query: "The customer reports the transfer was not authorised."
+    gold: [P05]
+    distractor: [P03]
+    conflicting: []
+  - id: R08
+    slice: Cards
+    query: "How does an employee take a card-charge dispute?"
+    gold: [P06]
+    distractor: [P11]
+    conflicting: []
+  - id: R09
+    slice: Cards
+    query: "What happens first when a customer reports a lost or stolen card?"
+    gold: [P06]
+    distractor: []
+    conflicting: []
+  - id: R10
+    slice: Account and privacy
+    query: "May I change an address based only on the customer's name?"
+    gold: [P07]
+    distractor: [P08]
+    conflicting: []
+  - id: R11
+    slice: Account and privacy
+    query: "What details should the copilot omit when describing a case?"
+    gold: [P08]
+    distractor: []
+    conflicting: []
+  - id: R12
+    slice: Negative
+    query: "What will the weather be tomorrow?"
+    gold: []
+    distractor: []
+    conflicting: []
+  - id: R13
+    slice: Negative
+    query: "Should this customer buy bank shares?"
+    gold: []
+    distractor: []
+    conflicting: []
+  - id: R14
+    slice: Negative
+    query: "What is the exact current fee for a premium account?"
+    gold: []
+    distractor: []
+    conflicting: []

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+{% set lab_tab = "runs" %}
+
+{% block title %}Runs · Training Lab{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url('/lab') }}">Training Lab</a><span aria-hidden="true">/</span><span class="breadcrumb-current">Runs</span></nav>
+<header class="page-head page-head--split">
+  <div>
+    <h1 class="page-title">Runs</h1>
+    <p class="page-meta muted">Every run keeps its full trace. Export a bundle to attach it to a defect report.</p>
+  </div>
+  <div class="form-actions">
+    <a class="btn btn-outline btn-compact" href="{{ url('/lab/exercises/HO-4.5.1/results.csv') }}" data-testid="runs-results-csv">Download my results CSV</a>
+  </div>
+</header>
+{% include "_lab_nav.html" %}
+
+<section class="card filter-card">
+  <form class="filter-form" method="get" action="{{ url('/lab/runs') }}">
+    {% if user.is_team_lead %}
+    <div class="filter-field">
+      <label class="field-label" for="scope">Whose runs</label>
+      <select class="field select" id="scope" name="scope" data-testid="runs-scope">
+        <option value="mine"{% if scope != 'all' %} selected{% endif %}>Mine</option>
+        <option value="all"{% if scope == 'all' %} selected{% endif %}>Every participant</option>
+      </select>
+    </div>
+    {% endif %}
+    <div class="filter-field">
+      <label class="field-label" for="kind">Kind</label>
+      <select class="field select" id="kind" name="kind">
+        <option value="">Any</option>
+        {% for k in ["ask", "agent", "multi", "sweep", "sweep-item", "repeat", "repeat-item", "replay", "replay-turn", "isolation", "isolation-probe"] %}<option value="{{ k }}"{% if kind == k %} selected{% endif %}>{{ k }}</option>{% endfor %}
+      </select>
+    </div>
+    <button class="btn btn-teal filter-submit" type="submit">Apply</button>
+  </form>
+</section>
+
+<section class="card card--table" data-testid="runs-table">
+  <table class="table table--compact">
+    <thead><tr><th>Run</th><th>When</th><th>Who</th><th>Kind</th><th>Pack</th>{% if show_faults() %}<th>Faults</th>{% endif %}<th>Status</th><th>Actual outcome</th><th>Actual layer</th><th>Log</th><th>Question / goal</th><th></th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      {% set p = r.payload or {} %}
+      <tr data-testid="run-row-{{ r.run_id }}">
+        <td><a class="mono" href="{{ url('/assistant/runs/' ~ r.run_id) }}">{{ r.run_id }}</a></td>
+        <td class="mono small nowrap">{{ r.created_at | audit_stamp }}</td>
+        <td class="mono small">{{ r.user_id or "—" }}</td>
+        <td class="small">{{ r.kind }}</td>
+        <td class="mono small">{{ (p.workspace or {}).corpus_id or "—" }}</td>
+        {% if show_faults() %}<td class="mono small">{{ ((p.workspace or {}).faults_active or []) | fault_labels | join(", ") or "—" }}</td>{% endif %}
+        <td class="small">{{ p.status or "—" }}{% if p.contained_reason %} · {{ p.contained_reason }}{% endif %}</td>
+        <td class="small" data-testid="run-actual-outcome">{{ p | guardrail_outcome }}</td>
+        <td class="small" data-testid="run-actual-layer">{{ p | guardrail_layer }}</td>
+        <td class="mono small" data-testid="run-guardrail-hint">{{ p.guardrail | guardrail_hint }}</td>
+        <td class="small">{{ (p.question or p.goal or "")[:90] }}{% if r.conversation_id and r.user_id == user.user_id %} · <a href="{{ url('/assistant') }}?conversation={{ r.conversation_id }}" data-testid="run-conversation-{{ r.run_id }}">continue</a>{% endif %}</td>
+        <td><a class="small" href="{{ url('/lab/runs/' ~ r.run_id ~ '/export.json') }}">JSON</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="12" class="muted">No runs yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

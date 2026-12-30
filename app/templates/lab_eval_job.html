@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+{% set lab_tab = "evaluation" %}
+
+{% block title %}Evaluation {{ job_id }} · Training Lab{% endblock %}
+
+{% block content %}
+{% if job.status in ("queued", "running") %}<meta http-equiv="refresh" content="4">{% endif %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url('/lab') }}">Training Lab</a><span aria-hidden="true">/</span><a href="{{ url('/lab/evaluation') }}">Evaluation</a><span aria-hidden="true">/</span><span class="breadcrumb-current">{{ job_id }}</span></nav>
+<header class="page-head">
+  <h1 class="page-title">{{ (tools.get(job.tool) or {}).get("title", job.tool) }} · {{ job_id }}</h1>
+  <p class="page-meta muted" data-testid="job-meta">{{ job.status }}{% if job.progress %} · {{ job.progress.done }}/{{ job.progress.total }}{% endif %}{% if job.status in ("queued", "running") %} · refreshing{% endif %} · dataset <a class="mono" href="{{ url('/lab/evaluation/datasets/' ~ job.dataset_id) }}">{{ job.dataset_id }}</a> · judge model {{ job.judge_model }} · owner {{ owner }}{% if job.runner_versions %} · {% for k, v in job.runner_versions.items() %}{{ k }} {{ v }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</p>
+</header>
+{% include "_lab_nav.html" %}
+
+{% if job.error %}<div class="notice notice-danger" data-testid="job-error"><p class="notice-title">The evaluation failed.</p><pre class="small">{{ job.error }}</pre></div>{% endif %}
+
+{% if job.result %}
+<div class="metric-grid" data-testid="job-summary">
+  {% for k, v in job.result.summary.items() %}<div class="metric-card"><p class="metric-label">{{ k.replace("_", " ") }}</p><p class="metric-value">{{ v if v is not none else "—" }}</p></div>{% endfor %}
+</div>
+{% if job.result.expected_answer_not_scored %}<div class="notice notice-danger" data-testid="job-missing-answers"><p class="notice-title">{{ job.result.expected_answer_not_scored | length }} rows that should have been answered were not scored: {{ job.result.expected_answer_not_scored | join(", ") }}.</p><p class="notice-body">The means above cover scored rows only, so they can look perfect while answers are missing. Find out why those rows were not answered (abstained? contained?) before trusting the averages.</p></div>{% endif %}
+{% if job.result.disagreements %}<div class="notice notice-warn"><p class="notice-title">The judge and the rule disagree on {{ job.result.disagreements | join(", ") }}.</p><p class="notice-body">Read those rows yourself: which one is right — the judge, the rule, or neither?</p></div>{% endif %}
+<section class="card card--table" data-testid="job-rows">
+  <div class="card-head"><h2 class="card-title">Per row</h2></div>
+  {% set cols = job.result.columns or ((job.result.rows[0].keys() | list) if job.result.rows else []) %}
+  <table class="table table--compact">
+    <thead><tr>{% for c in cols %}{% if c != "raw" %}<th>{{ c.replace("_", " ") }}</th>{% endif %}{% endfor %}</tr></thead>
+    <tbody>{% for r in job.result.rows %}<tr>{% for c in cols %}{% if c != "raw" %}<td class="small{% if c in ('id', 'run_id') %} mono{% endif %}">{% if c == "run_id" and r[c] %}<a class="mono" href="{{ url('/assistant/runs/' ~ r[c]) }}">{{ r[c] }}</a>{% else %}{{ r[c] if r[c] is not none else "—" }}{% endif %}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

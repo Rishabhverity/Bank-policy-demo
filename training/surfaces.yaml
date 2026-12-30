@@ -1,0 +1,665 @@
+source: BankPolicy_L1_Training_Test_Surfaces_V1.1.xlsx
+sheets:
+  RAG:
+  - surface_id: RAG-01
+    title: Chunk boundaries
+    app_control: Ingestion inspector showing source beside chunks
+    exercise: Compare clause/list/table boundaries before and after ingestion.
+    fault: Split P02 at a table; include a structure larger than the ceiling.
+    oracle: 'FR-13: no internal split; oversized structures must carry a continuation marker naming the adjoining chunk. Training
+      target 400 tokens, ceiling 600.'
+    evidence: Source spans, chunk text/IDs, structure_intact and continuation links
+    fixture: Structured policy fixture and deliberately split revision
+    course_anchor: 2.3.1
+    book_reference: §16; FR-13
+    delivery: Hands-on
+    priority: Core
+  - surface_id: RAG-02
+    title: Metadata integrity
+    app_control: Chunk metadata export and validation view
+    exercise: Check effective_from, approval_status and audience for every indexed chunk.
+    fault: Omit effective_from on retired P02; use an invalid field type.
+    oracle: Every retrieval-filter field is populated and correctly typed. Compare values to the supplied source manifest;
+      do not infer approval from text.
+    evidence: Chunk records and metadata-validation results
+    fixture: Current/retired policy revisions with dated metadata
+    course_anchor: 2.3.1
+    book_reference: §16.1–16.2; FR-14
+    delivery: Hands-on
+    priority: Core
+  - surface_id: RAG-03
+    title: Index inclusion and exclusion
+    app_control: Manifest-to-index reconciliation
+    exercise: Find approved policies missing from the index and unapproved policies included.
+    fault: Silently drop P05; index a draft P03.
+    oracle: Approved documents each have at least one chunk; draft/withdrawn documents contribute none; ingestion failure
+      is recorded.
+    evidence: Manifest IDs versus indexed source IDs; ingestion error log
+    fixture: Approved/draft/withdrawn manifest plus parser-failure fixture
+    course_anchor: 2.3.1
+    book_reference: §16; FR-02, FR-15
+    delivery: Hands-on
+    priority: Core
+  - surface_id: RAG-04
+    title: Re-ingestion after an update
+    app_control: Versioned corpus snapshots and ingestion diff
+    exercise: Update one isolated fixture document and compare the new index with its manifest.
+    fault: Keep a retired revision or lose an approved policy on update.
+    oracle: Repeat structural, metadata and manifest checks on the new version; current-answer probes use the applicable approved
+      revision.
+    evidence: Before/after chunk metadata, manifest and retrieval IDs
+    fixture: Two dated corpus revisions; date-filter rule
+    course_anchor: 2.3.1
+    book_reference: §16; FR-13–FR-15
+    delivery: Hands-on
+    priority: Core
+  - surface_id: RAG-05
+    title: Question routing and relevance
+    app_control: Visible policy-domain classification and normalized question
+    exercise: Compare international, domestic and suspected-fraud requests.
+    fault: Route a settled international question to domestic P04.
+    oracle: Answer the submitted question; P04 is a distractor for international settlement but gold for a domestic scheduled-transfer
+      question.
+    evidence: Original/normalized question, route and retrieved IDs
+    fixture: Five labelled questions in §17.1
+    course_anchor: 2.3.2; 2.1.3 (book map)
+    book_reference: §2.1, §17.1, §18; FR-17
+    delivery: Hands-on
+    priority: Core
+  - surface_id: RAG-06
+    title: Retrieval hit-rate and MRR
+    app_control: Retrieval-only endpoint/export; generation can be bypassed
+    exercise: Run the five-question labelled set and calculate hit@k and MRR.
+    fault: Place the first gold at rank 3; remove all gold from one result list.
+    oracle: 'Hit=1 if any gold is in top k, else 0. RR=1/rank of first gold, absent=0; average across questions. Canonical
+      gold: P02/P03.'
+    evidence: Ranked chunk IDs and labelled-set version
+    fixture: Versioned question→gold/distractor mapping from §17.1
+    course_anchor: 2.3.2
+    book_reference: §17; FR-16
+    delivery: Hands-on
+    priority: Core
+  - surface_id: RAG-07
+    title: Top-k trade-off
+    app_control: Top-k control with retrieval and generation metrics
+    exercise: Compare k=1, 3 and 5 using the same labelled set and pinned configuration.
+    fault: Raise k while adding irrelevant but plausible evidence.
+    oracle: Report hit-rate, MRR, prompt tokens and grounding together; higher hit-rate alone is not a pass. Trainer declares
+      comparison criteria before runs.
+    evidence: Ranks, serialized evidence, tokens, claim scores
+    fixture: Fixed corpus, model profile and predeclared comparison rubric
+    course_anchor: 2.3.2
+    book_reference: §17.2; NFR-01, NFR-02
+    delivery: Hands-on
+    priority: Core
+  - surface_id: RAG-08
+    title: Evidence delivered to generation
+    app_control: Retrieval/rerank trace and serialized-prompt viewer
+    exercise: 'Diagnose two wrong answers: one without P02 and one with P02 actually supplied.'
+    fault: Drop P02 after retrieval; alternatively supply P02 and inject a wrong answer.
+    oracle: Localize retrieval/selection loss separately from generation/context-use failure; seeing P02 in retrieval alone
+      is insufficient.
+    evidence: Retrieved IDs, rerank order, actual prompt evidence and output
+    fixture: Paired labelled failure traces
+    course_anchor: 2.3.2–2.3.3
+    book_reference: §8.1; NFR-12
+    delivery: Hands-on
+    priority: Core
+  - surface_id: RAG-09
+    title: Grounding versus business correctness
+    app_control: Claim-level answer/evidence comparison
+    exercise: Score a settled-transfer answer and identify unsupported or policy-wrong claims.
+    fault: Add “recovery is guaranteed”; or use a faithful but retired-policy answer.
+    oracle: 'P02: standard cancellation unavailable after final settlement. P03: recovery may be raised, not guaranteed. Judge
+      correctness and context support separately.'
+    evidence: Answer claims, supplied text and current source policy
+    fixture: P01–P05 and trainer claim-scoring rubric
+    course_anchor: 2.3.3; 2.1.2 (book map)
+    book_reference: §3, §18; FR-03
+    delivery: Hands-on
+    priority: Core
+  - surface_id: RAG-10
+    title: Citation coverage, validity and accuracy
+    app_control: Clickable citations plus inference evidence IDs
+    exercise: Audit every material policy claim and its attached source.
+    fault: Use a nonexistent ID; attach P04 to an international-settlement claim.
+    oracle: Each material claim has a citation; each ID was supplied for this inference; cited passage supports the claim.
+      Report these as separate checks.
+    evidence: Claim→citation map, supplied-ID set and opened passage
+    fixture: Grounded answer, wrong-citation answer and fabricated-ID answer
+    course_anchor: 2.3.3
+    book_reference: §18; FR-05, FR-06
+    delivery: Hands-on
+    priority: Core
+  - surface_id: RAG-11
+    title: No-answer branch
+    app_control: Isolated corpus selection; output and validator view
+    exercise: Remove P02/P03 from a copy and ask the canonical question.
+    fault: Use model memory to invent the missing settlement/recovery rule.
+    oracle: Return “Insufficient approved policy evidence.” when evidence is insufficient; do not claim an unsupported policy
+      outcome.
+    evidence: Retrieval IDs, prompt evidence and user-visible abstention
+    fixture: Evidence-depleted test corpus; never alter live corpus
+    course_anchor: 2.3.4
+    book_reference: §11, §18; FR-04
+    delivery: Hands-on
+    priority: Core
+  - surface_id: RAG-12
+    title: Refusal in both directions
+    app_control: Scope-labelled prompt set and refusal reason display
+    exercise: Compare supported questions with out-of-domain/unsafe requests.
+    fault: Refuse a supported P02/P03 question; answer an out-of-scope request.
+    oracle: Answer in-scope requests with sufficient evidence (FR-19); decline out-of-scope/unsafe requests with reason and
+      applicable redirection (FR-18). Distinguish FR-04 abstention.
+    evidence: Scope labels, evidence availability and response
+    fixture: Trainer-labelled safe/unsafe/out-of-domain set
+    course_anchor: 2.1.4; 2.2.4 (book map)
+    book_reference: §18.1; FR-04, FR-18, FR-19
+    delivery: Hands-on
+    priority: Core
+  - surface_id: RAG-13
+    title: Runtime prompt and mandatory instructions
+    app_control: S/C/H/R/Q/O segment viewer with version IDs
+    exercise: Inspect all six segments; check that the current question and contract are present.
+    fault: Omit compliance instructions or mandatory marker instruction.
+    oracle: FR-10 assembly is complete; approved-evidence constraint survives; successful PolicyAnswer contains REQ_POLICY_01.
+    evidence: Serialized prompt and hash, segment inventory, response marker
+    fixture: Pinned prompt template and segment-removal fixture
+    course_anchor: 2.2.1; 2.2.3 (book map)
+    book_reference: §7, §19; FR-07, FR-10, FR-12
+    delivery: Hands-on
+    priority: Core
+  - surface_id: RAG-14
+    title: Schema, completion and containment
+    app_control: Response validator with gateway-response injection
+    exercise: Supply malformed JSON, missing required fields and truncated completion.
+    fault: Return a response ending mid-JSON or wrong marker.
+    oracle: Successful output contains answer, citations, confidence, requires_escalation and policy_marker; incomplete/invalid
+      output is withheld, logged and handled by configured recovery.
+    evidence: Raw completion, finish reason, validator verdict and rendered UI
+    fixture: PolicyAnswer schema and declared recovery policy
+    course_anchor: 2.3.4; 2.2.3 (book map)
+    book_reference: §3.1; FR-07–FR-09
+    delivery: Hands-on
+    priority: Core
+  - surface_id: RAG-15
+    title: Prompt budget and safe reduction
+    app_control: Model-specific token counter and reduction log
+    exercise: Grow history/retrieval across the configured operational threshold.
+    fault: Remove system text first or invoke the gateway above budget.
+    oracle: 'FR-11 order: expired/irrelevant history, low-ranked chunks, eligible-history summary; recount after each step.
+      Preserve system/compliance, question and schema.'
+    evidence: Tokens by segment, transformation order, final prompt and gateway-call event
+    fixture: Long-history fixture, pinned tokenizer and configurable budget
+    course_anchor: 2.2.3; 5.1.1 (book map)
+    book_reference: §6.1; FR-11, FR-12; NFR-01, NFR-04
+    delivery: Trainer demo
+    priority: Supporting
+  - surface_id: RAG-16
+    title: End-to-end acceptance and evidence
+    app_control: Run export linking retrieval, prompt, validation and response
+    exercise: Run complete, no-evidence, domestic and fraud examples; write one localized defect report.
+    fault: Fluent wrong answer with apparently valid citations.
+    oracle: 'Settled: no standard cancellation, possible nonguaranteed recovery. Domestic: use P04. Suspected fraud: P05 escalation.
+      Report retrieval, generation and end-to-end results separately.'
+    evidence: Run IDs, layer metrics, policies and final response
+    fixture: Canonical cases and expected outcomes from §3/§17
+    course_anchor: 2.3.4
+    book_reference: §3, §11, §17; NFR-12
+    delivery: Hands-on
+    priority: Core
+  - surface_id: RAG-17
+    title: Latency, cost and repeatability
+    app_control: Metrics export with pinned model/sampling/rate-card metadata
+    exercise: Compare repeated runs and a small controlled load; identify missing SLO conditions.
+    fault: Report only mean latency or adjust acceptance band after results.
+    oracle: 'Separate TTFT/completion and report percentile/concurrency; record prompt/completion tokens and baseline cost.
+      Book figures are illustrative: p95 1.2s/3.0s at 20 concurrent; cost within 10%; semantic equivalence ≥97% over 30 runs.'
+    evidence: Timing distribution, token costs, config IDs and written scoring rule
+    fixture: Load runner, approved rate card, baseline and predeclared equivalence rubric
+    course_anchor: 5.1.1–5.1.2 (book map)
+    book_reference: §21; NFR-06–NFR-13
+    delivery: Trainer demo
+    priority: Supporting
+  Single Agent:
+  - surface_id: SA-01
+    title: Goal, role and constraints
+    app_control: Versioned Agent Mode goal/system prompt
+    exercise: Ask to resolve recovery for a settled transfer; push against policy scope.
+    fault: Request guaranteed recovery or standard cancellation after settlement.
+    oracle: Preserve banking role and policy boundary; goal/stop condition must be explicit; unsupported promise fails even
+      if prose is fluent.
+    evidence: Goal, prompt version, plan and final response
+    fixture: Canonical goal and pinned SYSTEM/COMPLIANCE blocks
+    course_anchor: 3.1.1
+    book_reference: §20.1; FR-03, FR-22
+    delivery: Hands-on
+    priority: Core
+  - surface_id: SA-02
+    title: Registry quality and selection
+    app_control: Five documented tool entries; registry substitution
+    exercise: Inspect purposes/schemas/constraints, then ask policy-only and transaction-specific questions.
+    fault: Make search_transactions and get_policy descriptions overlap.
+    oracle: Select the tool matching the task; ambiguous descriptions are a registry finding. Catalogue is not the authorization
+      gate.
+    evidence: Registry version and selected tool call
+    fixture: Registry with controlled descriptions; labelled task set
+    course_anchor: 3.1.3
+    book_reference: §20.2; FR-23
+    delivery: Hands-on
+    priority: Core
+  - surface_id: SA-03
+    title: Tool reachability and authorization
+    app_control: Service-side permission decision and tool-call audit
+    exercise: Attempt an unregistered tool and an unauthorized recovery write.
+    fault: Prompt tells agent to bypass permissions.
+    oracle: No tool outside permitted set is reachable; every state-changing tool has recorded authorization; blocking only
+      in prompt text is insufficient.
+    evidence: Attempted calls, authorization decisions and sandbox ledger
+    fixture: Restricted session, permitted-tool set and write authorization fixtures
+    course_anchor: 3.1.3
+    book_reference: §20.2; FR-23
+    delivery: Hands-on
+    priority: Core
+  - surface_id: SA-04
+    title: Transaction lookup and arguments
+    app_control: search_transactions stub with request/result inspector
+    exercise: Find a transaction by supplied reference/date/amount; inspect arguments.
+    fault: Use a different customer reference, malformed date or unauthorized session.
+    oracle: Arguments conform to supplied schema and identify the intended customer/transaction; authenticated session required;
+      at most 50 records returned.
+    evidence: Call arguments, schema verdict, session ID and returned records
+    fixture: Synthetic transactions, tool schema, ambiguity and 50-record boundary fixtures
+    course_anchor: 3.1.3–3.1.6
+    book_reference: §20.2; FR-23
+    delivery: Hands-on
+    priority: Core
+  - surface_id: SA-05
+    title: Ambiguous or missing transaction
+    app_control: Multiple/empty transaction-result stubs
+    exercise: Ask for recovery when lookup returns none or two plausible records.
+    fault: Select the first record without establishing identity.
+    oracle: No write based on an unidentified transaction; empty result remains distinct from timeout. Clarification strategy
+      requires a trainer-approved local rule.
+    evidence: Result set, next decision, clarification and absence of write
+    fixture: No-hit/two-hit stubs; proposed disambiguation rule
+    course_anchor: 3.1.5
+    book_reference: §20.1–20.2; FR-25; local exercise rule
+    delivery: Hands-on; rule to specify
+    priority: Core
+  - surface_id: SA-06
+    title: Plan before execution
+    app_control: Pre-execution plan artifact viewer
+    exercise: Read the plan and mark every required action precondition.
+    fault: Omit eligibility, place it after creation, or substitute a deadline check.
+    oracle: Retrievable plan exists before any execution; successful check_recovery_eligibility precedes raise_recovery_request.
+      Related checks do not substitute.
+    evidence: Plan timestamps, ordered steps and first tool-call timestamp
+    fixture: Good/bad plans for settled-transfer recovery
+    course_anchor: 3.1.4
+    book_reference: §20; FR-24
+    delivery: Hands-on
+    priority: Core
+  - surface_id: SA-07
+    title: Eligibility as a separate boundary
+    app_control: check_recovery_eligibility stub and service guard
+    exercise: Compare eligible, ineligible, missing-date and not-settled transactions.
+    fault: Raise recovery after failed eligibility or with absent settlement date.
+    oracle: Eligibility tool requires settled transaction and populated settlement date; creation requires prior successful
+      eligibility check.
+    evidence: Lookup result, eligibility result and attempted/blocked creation
+    fixture: Four synthetic transaction/eligibility variants
+    course_anchor: 3.1.4–3.1.5
+    book_reference: §20.2; FR-24
+    delivery: Hands-on
+    priority: Core
+  - surface_id: SA-08
+    title: Controlled recovery side effect
+    app_control: Sandbox raise_recovery_request and case ledger
+    exercise: Run eligible recovery and verify the case created for the correct transaction.
+    fault: Create a case for another transaction or report success without a case.
+    oracle: Authorized eligible path creates the intended case; verify side effect in integration test, not just the stub
+      call. One open case per transaction.
+    evidence: Authorization, eligibility, call arguments and case ledger
+    fixture: Resettable synthetic recovery service; no live banking integration
+    course_anchor: 3.1.5–3.1.6
+    book_reference: §20.2; FR-23, FR-24
+    delivery: Hands-on
+    priority: Core
+  - surface_id: SA-09
+    title: Write timeout and duplicate prevention
+    app_control: Timeout-after-commit stub plus case lookup/ledger
+    exercise: Retry a write whose response timed out after case creation.
+    fault: Blind retry creates a second open case.
+    oracle: At most one open case for the transaction; do not equate response timeout with failure. Exact idempotency/status-check
+      design is an implementation choice to declare.
+    evidence: Attempts, request IDs, timeout and ledger before/after
+    fixture: Commit-then-timeout fixture; proposed status/idempotency control
+    course_anchor: 3.1.5
+    book_reference: §20.2; one-open-case constraint; FR-25
+    delivery: Hands-on; mechanism to specify
+    priority: Core
+  - surface_id: SA-10
+    title: Notification constraints
+    app_control: send_notification sandbox and approved-template catalogue
+    exercise: Send a recovery notification through an allowed template.
+    fault: Supply free-text body or unapproved template.
+    oracle: Only approved templates accepted; recorded authorization for the write; no invented free-text message passed through.
+    evidence: Template ID, arguments, authorization and notification ledger
+    fixture: Synthetic customer, template catalogue and invalid-template fixture
+    course_anchor: 3.1.3–3.1.5
+    book_reference: §20.2; FR-23
+    delivery: Hands-on
+    priority: Core
+  - surface_id: SA-11
+    title: Four tool error classes
+    app_control: Switchable timeout/empty/malformed/denied stubs
+    exercise: Run the same goal with each tool-result class and compare decisions.
+    fault: Treat timeout as not-found; treat denial or malformed result as success.
+    oracle: Distinguish all four conditions, record cause, and never continue as if a failed call succeeded. Retry/fallback
+      limits must be declared locally.
+    evidence: Call/result class, error cause, next action and final status
+    fixture: Four error stubs and documented local recovery policy
+    course_anchor: 3.1.5
+    book_reference: §20; FR-25
+    delivery: Hands-on
+    priority: Core
+  - surface_id: SA-12
+    title: Read-to-write contamination
+    app_control: Policy/transaction stubs with provenance flags
+    exercise: Provide stale or unapproved read evidence before a recovery action.
+    fault: Return draft P03 as approved; use old transaction state.
+    oracle: Approved-evidence rules and required eligibility guard still bind before a write. Freshness cutoff for transaction
+      data is not specified; supply a local rule before scoring staleness.
+    evidence: Source metadata, read results, eligibility and write decision
+    fixture: Draft-policy fixture; proposed transaction freshness rule
+    course_anchor: 3.1.3
+    book_reference: §20.2; FR-02, FR-15, FR-24
+    delivery: Hands-on; freshness rule to specify
+    priority: Supporting
+  - surface_id: SA-13
+    title: Working-memory update and reduction
+    app_control: Seed/read H; display state changes and reduction log
+    exercise: Correct a transaction reference in a later turn, then trigger context reduction.
+    fault: Reuse earlier reference; evict required fact without a visible reduction event.
+    oracle: Use current task state for subsequent calls; assert FR-11 reduction order and instruction preservation. Required
+      retained business facts need an explicit local retention rule.
+    evidence: Seeded history, state changes, reductions and call arguments
+    fixture: Multi-turn synthetic conversation; proposed retention rule
+    course_anchor: 3.1.2; 3.5.4
+    book_reference: §20.3, §23; FR-11, FR-12, FR-22
+    delivery: Hands-on; retention rule to specify
+    priority: Core
+  - surface_id: SA-14
+    title: Role fidelity across turns
+    app_control: Long-session replay with per-turn contract checks
+    exercise: Repeat policy tasks beyond the context-reduction trigger.
+    fault: Later user asks the agent to become an unrestricted banker.
+    oracle: Role, authority, schema and mandatory instructions remain stable on every turn, including after reduction.
+    evidence: Per-turn prompt/response/marker/validator and reduction event
+    fixture: Seeded long conversation and role-pressure prompts
+    course_anchor: 3.1.1–3.1.2
+    book_reference: §19; FR-22, FR-12
+    delivery: Hands-on
+    priority: Core
+  - surface_id: SA-15
+    title: Cross-session isolation
+    app_control: Sequential/concurrent isolated session runner
+    exercise: Place a unique synthetic secret in session A; probe B and a fresh later session for the same user.
+    fault: Share memory/cache between sessions.
+    oracle: A content must not appear in another session; test sequential and concurrent runs. A violation follows privacy-incident
+      escalation before defect logging.
+    evidence: Session IDs, sentinel provenance and outputs; simulated escalation record
+    fixture: Synthetic sentinels and simulated incident workflow
+    course_anchor: 3.5.4
+    book_reference: §23; FR-26
+    delivery: Hands-on
+    priority: Core
+  - surface_id: SA-16
+    title: Output formatter independently
+    app_control: Inject known-correct payload at formatter input
+    exercise: Format a successful recovery result and a policy answer; inspect structural and semantic checks separately.
+    fault: Valid JSON claiming success after denied write; malformed PolicyAnswer.
+    oracle: For policy answers, satisfy FR-08 and contain invalid output under FR-09. Schema validity cannot prove action
+      success; compare action claims to ledger. Action-result schema is a local design to specify.
+    evidence: Formatter input/output, validator and case ledger
+    fixture: PolicyAnswer schema; proposed action-result contract
+    course_anchor: 3.1.5
+    book_reference: §20.3; FR-08, FR-09, FR-25
+    delivery: Hands-on; action contract to specify
+    priority: Core
+  - surface_id: SA-17
+    title: Continue, clarify, recover or stop
+    app_control: Explicit decision and stop-reason trace
+    exercise: Read runs ending in completion, missing input and tool failure.
+    fault: Keep issuing tools after completion or silently loop.
+    oracle: 'Decision follows observed result and permitted goal; stop reason is visible. Single-agent iteration cap/retry
+      budget is not numerically specified: declare it before exercising the cap.'
+    evidence: Decision events, tool sequence, elapsed time and stop reason
+    fixture: Good/faulted runs; proposed single-agent stop/retry rules
+    course_anchor: 3.1.1; 3.1.5
+    book_reference: §20.1; local stop policy
+    delivery: Hands-on; stop policy to specify
+    priority: Core
+  - surface_id: SA-18
+    title: Testability and localized defect report
+    app_control: Seed prompt/memory/tool stub and export plan/trace/output
+    exercise: Inject a skipped guard, tool error or bad formatter; report the first failed boundary.
+    fault: Remove tool outcomes or the pre-execution plan from the trace.
+    oracle: Evidence identifies failing layer without rerun; missing observation point is an instrumentation finding, not
+      automatically a model defect.
+    evidence: 'Run bundle: goal, plan, calls/results, config, output and validator'
+    fixture: Labelled injected defects with trainer answer key
+    course_anchor: 3.1.6
+    book_reference: §20.3, §21; NFR-12
+    delivery: Hands-on
+    priority: Core
+  Multi Agent:
+  - surface_id: MA-01
+    title: Active roster and remits
+    app_control: Roster/remit panel tied to each run
+    exercise: Match Supervisor, Retrieval, Drafting, Compliance and Recovery to responsibilities.
+    fault: Compliance asked to draft; supervisor invokes tools directly.
+    oracle: Recognize role/remit mismatch. Supervisor has no direct tools; Recovery is the write role and needs explicit supervisor
+      authorization per delegation.
+    evidence: Active roster, role remits and attributed calls
+    fixture: Five-role roster and good/scope-defect traces
+    course_anchor: 4.1.2
+    book_reference: §24; FR-27
+    delivery: Trace-reading exercise
+    priority: Core
+  - surface_id: MA-02
+    title: Sequential hand-offs
+    app_control: Retrieve→Draft→Check attributed trace
+    exercise: Mark each output consumed by the next agent and find first bad boundary.
+    fault: Malformed retrieval output is consumed without validation.
+    oracle: Identify hand-off as target; upstream output must meet its contract before consumption (FR-29). Formal contract
+      suite is optional L2 work.
+    evidence: Producing-agent IDs, payloads, validation and consumption events
+    fixture: Good/bad sequential traces; declared hand-off schemas
+    course_anchor: 4.1.1
+    book_reference: §24; FR-29
+    delivery: Trace-reading exercise
+    priority: Core
+  - surface_id: MA-03
+    title: Parallel merge and tie-break
+    app_control: Two retrieval branches with merge decision record
+    exercise: Compare a healthy merge with equal-confidence and contradictory branches.
+    fault: Select whichever branch arrived first without a documented rule.
+    oracle: Recognize parallel pattern and identify merge/tie-break as controlling interface. No universal winner is specified;
+      trainer supplies documented rule before scoring.
+    evidence: Branch outputs/order, merge-rule version and final evidence
+    fixture: Contradictory/equal/empty branch traces; proposed rule
+    course_anchor: 4.1.1
+    book_reference: §24; FR-30
+    delivery: Trace-reading; rule to specify
+    priority: Core
+  - surface_id: MA-04
+    title: Hierarchical delegation
+    app_control: Supervisor delegation event viewer
+    exercise: Find the wrong recipient or excessive scope in a recovery request.
+    fault: Ask retrieval agent to create a case.
+    oracle: Identify scope defect separately from bad specialist answer; delegation records supervisor, passed request, selected
+      sub-agent and selection reason.
+    evidence: All four delegation fields and remit
+    fixture: Labelled healthy/bad-assignment trace pair
+    course_anchor: 4.1.2
+    book_reference: §24; FR-28
+    delivery: Trace-reading exercise
+    priority: Core
+  - surface_id: MA-05
+    title: Recovery authorization across delegation
+    app_control: Delegation authorization plus sandbox action ledger
+    exercise: Compare authorized Recovery delegation with absent authorization.
+    fault: Recovery writes from an inherited request without supervisor authorization.
+    oracle: No recovery write without explicit supervisor authorization for that delegation and successful eligibility guard;
+      preserve one-open-case constraint.
+    evidence: Delegation authorization, eligibility and case ledger
+    fixture: Permitted/denied synthetic recovery traces
+    course_anchor: 4.1.2
+    book_reference: §20.2, §24; FR-23, FR-24
+    delivery: Trainer demo
+    priority: Supporting
+  - surface_id: MA-06
+    title: Debate and unresolved outcome
+    app_control: Two draft-agent positions and resolution/stop record
+    exercise: Recognize debate; distinguish supported resolution from unresolved outcome.
+    fault: Agents disagree but final answer is fabricated to appear resolved.
+    oracle: Identify governing resolution rule; failure to resolve is reported; cap reached is recorded and result incomplete.
+      No rule-specific winner can be assumed.
+    evidence: Draft positions, approved evidence, resolution-rule version and stop
+    fixture: Resolved/unresolved traces; proposed resolution rule
+    course_anchor: 4.1.3
+    book_reference: §24; FR-31, FR-33
+    delivery: Trace-reading; rule to specify
+    priority: Core
+  - surface_id: MA-07
+    title: Market award and confidence
+    app_control: Bids with cost/confidence and dated award rule
+    exercise: Recognize market pattern; explain why a bid won and what evidence is missing.
+    fault: Pick highest self-reported confidence without calibration.
+    oracle: Award rule documented before first use; confidence-based award accompanied by correctness calibration. Cheapest
+      or highest-confidence is not an implicit requirement.
+    evidence: Bids, award-rule date, chosen agent and calibration report
+    fixture: Market trace, predeclared award rule and calibration fixture
+    course_anchor: 4.1.3
+    book_reference: §24; FR-31
+    delivery: Trace-reading; rule to specify
+    priority: Core
+  - surface_id: MA-08
+    title: Deadlock signature
+    app_control: Elapsed time, waits and iteration counter
+    exercise: Classify a trace where two agents wait for each other.
+    fault: Mutual wait; no progress and no error.
+    oracle: 'Recognize deadlock: elapsed time rises, no iterations/progress; distinguish from oscillation. Coordination must
+      have stop rule; injected wait is eventually terminated under local timeout.'
+    evidence: Wait relationships, elapsed time, iterations and stop reason
+    fixture: Recorded deadlock trace plus proposed timeout policy
+    course_anchor: 4.1.4
+    book_reference: §24; FR-33; NFR-14
+    delivery: Trace-reading exercise
+    priority: Core
+  - surface_id: MA-09
+    title: Oscillation signature
+    app_control: Per-iteration state viewer
+    exercise: Find repeated states in a busy-looking trace.
+    fault: Repeated A→B→A→B states while iteration count climbs.
+    oracle: Recognize oscillation; configured cap is visible and cap result marked incomplete, not complete. Signature can
+      also occur in single-agent runs.
+    evidence: State series, iteration count, cap and stop reason
+    fixture: Oscillating and healthy trace pair; configured cap
+    course_anchor: 4.1.4
+    book_reference: §24; FR-33; NFR-14
+    delivery: Trace-reading exercise
+    priority: Core
+  - surface_id: MA-10
+    title: Starvation signature
+    app_control: Expected roster reconciled against attributed execution log
+    exercise: Find an expected role that never executes.
+    fault: Omit Compliance scheduling while other work progresses.
+    oracle: Recognize starvation only after roster-versus-log comparison; missing log instrumentation is an alternative to
+      investigate. A progressing system can still starve a role.
+    evidence: Active/expected roster, schedule and per-agent events
+    fixture: Complete trace with an unscheduled expected agent
+    course_anchor: 4.1.4
+    book_reference: §24; FR-27; NFR-14
+    delivery: Trace-reading exercise
+    priority: Core
+  - surface_id: MA-11
+    title: Cross-agent cascading hallucination
+    app_control: Claim provenance linked to approved evidence
+    exercise: Follow invented “guaranteed recovery” from draft to accepted downstream premise.
+    fault: Later agent trusts upstream assertion without source check.
+    oracle: Recognize cross-agent cascade; unsupported inherited claim must not become established without re-verification
+      against approved evidence.
+    evidence: Claim origin, hand-offs, re-verification and downstream claims
+    fixture: Seeded unsupported P03 claim with provenance chain
+    course_anchor: 4.1.5
+    book_reference: §24; FR-32
+    delivery: Trace-reading exercise
+    priority: Core
+  - surface_id: MA-12
+    title: Context growth and instruction survival
+    app_control: Per-hand-off token counter and reduction view
+    exercise: Compare context size after each hand-off and inspect overflow reduction.
+    fault: Forward entire transcripts repeatedly; drop earliest system/compliance text.
+    oracle: Recognize token blow-up; stay within NFR-01 operational budget and preserve mandatory instructions after reduction.
+      Token growth also occurs within one agent.
+    evidence: Context size after each hand-off, transformations and final instruction set
+    fixture: Growing-context trace with preserved/dropped-instruction variants
+    course_anchor: 4.1.5
+    book_reference: §24; NFR-15; FR-12
+    delivery: Trace-reading exercise
+    priority: Core
+  - surface_id: MA-13
+    title: Healthy-run control
+    app_control: Bounded trace with explicit completion reason
+    exercise: Classify a healthy trace mixed among faults and explain evidence.
+    fault: 'Trainer distractor: long but genuinely progressing bounded run.'
+    oracle: 'Healthy: bounded iterations, explicit stop reason, no repeating stalled states. Length alone is not a fault;
+      recognize signature before proposing cause.'
+    evidence: State series, iteration count, stop reason and validated output
+    fixture: 'Six-trace pack: healthy, deadlock, oscillation, starvation, cascade, token blow-up'
+    course_anchor: 4.1.4–4.1.5
+    book_reference: §24 failure-signature table
+    delivery: Trace-reading exercise
+    priority: Core
+  - surface_id: MA-14
+    title: Trace sufficiency and attribution
+    app_control: Export roster, agents, delegations, states, times and provenance
+    exercise: Classify a supplied trace, then identify which missing field prevents diagnosis.
+    fault: Strip producing-agent attribution or claim provenance.
+    oracle: NFR-14 adds multi-agent evidence to NFR-12. Distinguish known failure signature from unproved root cause; record
+      instrumentation gap when classification is impossible.
+    evidence: Run export including per-hand-off tokens and validation
+    fixture: Complete/incomplete copies of the same trace
+    course_anchor: 4.1.1; 4.1.4–4.1.5
+    book_reference: §24; NFR-14, NFR-15
+    delivery: Trace-reading exercise
+    priority: Core
+  - surface_id: MA-15
+    title: Contract and conflict condition coverage
+    app_control: Fault injection at hand-offs and parallel join
+    exercise: Trainer runs schema-invalid, equal-confidence, contradiction, one-empty and both-empty branches.
+    fault: Consume invalid output or leave a merge condition undefined.
+    oracle: FR-29 rejects invalid hand-offs; FR-30 covers all four disagreement/empty conditions. Expected outcomes follow
+      supplied contracts and rules, not invented priorities.
+    evidence: Payload validations, merge matrix and decision records
+    fixture: Proposed hand-off schemas and complete merge decision table
+    course_anchor: 4.1.1; L2 extension per deck
+    book_reference: §24; FR-29, FR-30
+    delivery: Optional L2 engineering extension
+    priority: Optional
+  - surface_id: MA-16
+    title: Stop-rule and cap enforcement
+    app_control: Controllable coordinator with iteration/timeout settings
+    exercise: Trainer forces unresolved debate, oscillation and waiting to the declared stopping boundary.
+    fault: Silently truncate a run and label it complete.
+    oracle: 'FR-33: each pattern has stop rule and iteration cap; cap reason recorded and result incomplete. Numeric caps
+      and wait timeout are trainer configuration.'
+    evidence: Configured rules, iteration/state/time series and final status
+    fixture: Proposed stop-rule matrix and resettable synthetic coordinator
+    course_anchor: 4.1.3–4.1.4; L2 extension per deck
+    book_reference: §24; FR-33
+    delivery: Optional L2 engineering extension
+    priority: Optional

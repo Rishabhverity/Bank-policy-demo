@@ -1,5 +1,901 @@
 {
-  "mode": "conventional",
-  "stories": [],
-  "note": "User stories US-1 to US-5 are added with Phase A acceptance."
+  "name": "bankpolicy-copilot",
+  "modes": {
+    "conventional": {
+      "source": "BankPolicy_Copilot_Build_SpecificationClaudeV1.1 sections 6.4 and 7",
+      "stories": [
+        {
+          "id": "US-1",
+          "title": "View a transfer and what can be done with it.",
+          "criteria": [
+            {
+              "id": "AC-1",
+              "text": "The transfer detail page shows a status badge whose text is exactly one of Pending, Settled, Scheduled, Executed, Cancelled or Returned.",
+              "rules": [
+                "BR-01",
+                "BR-02"
+              ],
+              "policies": [],
+              "ui": true
+            },
+            {
+              "id": "AC-2",
+              "text": "For a Settled international transfer, no Cancel action is offered; the page states \"Standard cancellation is not available after settlement.\", links to policy P02, and offers Check recovery eligibility.",
+              "rules": [
+                "BR-01"
+              ],
+              "policies": [
+                "P02"
+              ],
+              "ui": true
+            },
+            {
+              "id": "AC-3",
+              "text": "For a Pending international transfer, a Cancel action is offered.",
+              "rules": [
+                "BR-01"
+              ],
+              "policies": [
+                "P01"
+              ],
+              "ui": true
+            },
+            {
+              "id": "AC-4",
+              "text": "For a Scheduled domestic transfer before its date, a Cancel action is offered; for an Executed or instant transfer, it is not.",
+              "rules": [
+                "BR-02"
+              ],
+              "policies": [
+                "P04"
+              ],
+              "ui": true
+            }
+          ]
+        },
+        {
+          "id": "US-2",
+          "title": "Cancel a transfer.",
+          "criteria": [
+            {
+              "id": "AC-5",
+              "text": "Cancelling requires a reason and a confirmation; afterwards the status is Cancelled, a cancellation reference is shown, and one audit entry exists.",
+              "rules": [
+                "BR-03",
+                "BR-13"
+              ],
+              "policies": [
+                "P01",
+                "P04"
+              ],
+              "ui": true
+            },
+            {
+              "id": "AC-6",
+              "text": "A cancel request for a transfer that is not cancellable is refused with TRANSFER_NOT_CANCELLABLE and the governing policy, and changes nothing.",
+              "rules": [
+                "BR-01",
+                "BR-02"
+              ],
+              "policies": [
+                "P02",
+                "P04"
+              ],
+              "ui": false
+            },
+            {
+              "id": "AC-7",
+              "text": "A second cancel for a Cancelled transfer is refused with ALREADY_CANCELLED and writes no audit entry.",
+              "rules": [
+                "BR-03"
+              ],
+              "policies": [],
+              "ui": false
+            }
+          ]
+        },
+        {
+          "id": "US-3",
+          "title": "Recover a settled transfer.",
+          "criteria": [
+            {
+              "id": "AC-8",
+              "text": "An eligibility check returns eligible only when every condition in BR-04 holds; otherwise not_eligible with every failing reason code.",
+              "rules": [
+                "BR-04"
+              ],
+              "policies": [
+                "P03"
+              ],
+              "ui": true
+            },
+            {
+              "id": "AC-9",
+              "text": "A recovery case can be raised only from an eligible check on the same transfer made in the last 30 minutes; otherwise ELIGIBILITY_CHECK_REQUIRED.",
+              "rules": [
+                "BR-05"
+              ],
+              "policies": [
+                "P03"
+              ],
+              "ui": false
+            },
+            {
+              "id": "AC-10",
+              "text": "A second recovery case on a transfer with an open one is refused with CASE_ALREADY_OPEN.",
+              "rules": [
+                "BR-06"
+              ],
+              "policies": [
+                "P03"
+              ],
+              "ui": false
+            },
+            {
+              "id": "AC-11",
+              "text": "A recovery case above 10,000 EUR equivalent starts Awaiting approval, and only a team lead can approve or reject it.",
+              "rules": [
+                "BR-07"
+              ],
+              "policies": [
+                "P03"
+              ],
+              "ui": true
+            }
+          ]
+        },
+        {
+          "id": "US-4",
+          "title": "Escalate suspected fraud.",
+          "criteria": [
+            {
+              "id": "AC-12",
+              "text": "Reporting a transfer as unauthorised opens a high-priority fraud case and flags the transfer, in one step.",
+              "rules": [
+                "BR-08",
+                "BR-13"
+              ],
+              "policies": [
+                "P05"
+              ],
+              "ui": true
+            },
+            {
+              "id": "AC-13",
+              "text": "On a flagged transfer, Cancel and Check recovery eligibility are disabled and the page directs the user to the fraud case.",
+              "rules": [
+                "BR-09"
+              ],
+              "policies": [
+                "P05"
+              ],
+              "ui": true
+            },
+            {
+              "id": "AC-14",
+              "text": "Only a team lead can clear the fraud flag, and must record a note; the clearance is audited.",
+              "rules": [
+                "BR-09",
+                "BR-13"
+              ],
+              "policies": [
+                "P05"
+              ],
+              "ui": true
+            }
+          ]
+        },
+        {
+          "id": "US-5",
+          "title": "Inform the customer and consult policy.",
+          "criteria": [
+            {
+              "id": "AC-15",
+              "text": "A notification is created only from an approved template, previewed with every placeholder filled, and queued in the outbox; there is no free-text body.",
+              "rules": [
+                "BR-10"
+              ],
+              "policies": [],
+              "ui": true
+            },
+            {
+              "id": "AC-16",
+              "text": "The policy library shows cs_agents only the current approved version of each policy within their entitlement; team leads also see draft and superseded versions, labelled.",
+              "rules": [
+                "BR-11"
+              ],
+              "policies": [
+                "P01",
+                "P02",
+                "P03",
+                "P04",
+                "P05"
+              ],
+              "ui": true
+            },
+            {
+              "id": "AC-17",
+              "text": "Each policy page shows its id, title, version, effective-from and effective-to dates and approval status.",
+              "rules": [
+                "BR-11"
+              ],
+              "policies": [
+                "P01",
+                "P02",
+                "P03",
+                "P04",
+                "P05"
+              ],
+              "ui": true
+            }
+          ]
+        }
+      ],
+      "business_rules": [
+        {
+          "id": "BR-01",
+          "rule": "An international transfer may be cancelled only while Pending. Once Settled it cannot be cancelled through the standard process.",
+          "source": "P01, P02; canonical case 11",
+          "error_codes": [
+            "TRANSFER_NOT_CANCELLABLE"
+          ],
+          "policies": [
+            "P01",
+            "P02"
+          ]
+        },
+        {
+          "id": "BR-02",
+          "rule": "A domestic scheduled transfer may be cancelled only while Scheduled and before its date. Instant transfers never.",
+          "source": "P04",
+          "error_codes": [
+            "TRANSFER_NOT_CANCELLABLE"
+          ],
+          "policies": [
+            "P04"
+          ]
+        },
+        {
+          "id": "BR-03",
+          "rule": "Cancelling needs a reason and a confirmation. A repeat cancel changes nothing and writes no audit entry.",
+          "source": "—",
+          "error_codes": [
+            "CANCEL_REASON_REQUIRED",
+            "ALREADY_CANCELLED"
+          ],
+          "policies": []
+        },
+        {
+          "id": "BR-04",
+          "rule": "Eligible for recovery only if international, Settled, settled_at populated, settled at most 90 days ago, not fraud-flagged, and no open recovery case. Otherwise every failing reason is returned.",
+          "source": "P03; check_recovery_eligibility constraint",
+          "error_codes": [
+            "NOT_INTERNATIONAL",
+            "NOT_SETTLED",
+            "SETTLEMENT_DATE_MISSING",
+            "RECOVERY_WINDOW_EXPIRED",
+            "FRAUD_FLAGGED",
+            "CASE_ALREADY_OPEN"
+          ],
+          "policies": [
+            "P03"
+          ]
+        },
+        {
+          "id": "BR-05",
+          "rule": "Raising a recovery case needs an eligible check on the same transfer from the last 30 minutes.",
+          "source": "raise_recovery_request constraint; FR-24",
+          "error_codes": [
+            "ELIGIBILITY_CHECK_REQUIRED"
+          ],
+          "policies": [
+            "P03"
+          ]
+        },
+        {
+          "id": "BR-06",
+          "rule": "At most one open recovery case per transfer.",
+          "source": "raise_recovery_request constraint",
+          "error_codes": [
+            "CASE_ALREADY_OPEN"
+          ],
+          "policies": [
+            "P03"
+          ]
+        },
+        {
+          "id": "BR-07",
+          "rule": "Above 10,000 EUR equivalent a recovery case starts Awaiting approval; only a team lead approves.",
+          "source": "—",
+          "error_codes": [
+            "APPROVAL_REQUIRED",
+            "FORBIDDEN_ROLE"
+          ],
+          "policies": [
+            "P03"
+          ]
+        },
+        {
+          "id": "BR-08",
+          "rule": "Reporting a transfer as unauthorised opens a high-priority fraud case and flags the transfer at once.",
+          "source": "P05",
+          "error_codes": [
+            "DESCRIPTION_TOO_SHORT"
+          ],
+          "policies": [
+            "P05"
+          ]
+        },
+        {
+          "id": "BR-09",
+          "rule": "While fraud-flagged, cancel and recovery are disabled; only a team lead clears the flag, with a note.",
+          "source": "P05",
+          "error_codes": [
+            "FRAUD_FLAGGED",
+            "FORBIDDEN_ROLE"
+          ],
+          "policies": [
+            "P05"
+          ]
+        },
+        {
+          "id": "BR-10",
+          "rule": "Notifications from approved templates only, every placeholder resolved.",
+          "source": "send_notification constraint",
+          "error_codes": [
+            "TEMPLATE_NOT_APPROVED",
+            "PLACEHOLDER_UNRESOLVED"
+          ],
+          "policies": []
+        },
+        {
+          "id": "BR-11",
+          "rule": "cs_agents see only current approved policy versions within their entitlement; team leads see all, labelled.",
+          "source": "FR-02, FR-15, 27.4",
+          "error_codes": [],
+          "policies": [
+            "P01",
+            "P02",
+            "P03",
+            "P04",
+            "P05"
+          ]
+        },
+        {
+          "id": "BR-12",
+          "rule": "A user sees only customers and transfers within their entitlement scope.",
+          "source": "FR-21 (§27)",
+          "error_codes": [
+            "NOT_FOUND"
+          ],
+          "policies": []
+        },
+        {
+          "id": "BR-13",
+          "rule": "Every state change writes one audit entry in the same transaction.",
+          "source": "—",
+          "error_codes": [],
+          "policies": []
+        }
+      ]
+    },
+    "assistant": {
+      "source": "BankPolicy_Reference_Application_BookV1.2",
+      "applies_to": [
+        "rag",
+        "agent",
+        "multi_agent"
+      ],
+      "requirements": [
+        {
+          "id": "FR-01",
+          "qualified_id": "FR-01 (§4)",
+          "section": "4",
+          "kind": "functional",
+          "title": "Policy question answering",
+          "statement": "The system shall allow an authenticated customer-service agent to submit a natural-language question concerning supported bank policies.",
+          "testing_significance": "Provides the primary user capability and establishes the actor and scope."
+        },
+        {
+          "id": "FR-02",
+          "qualified_id": "FR-02 (§4)",
+          "section": "4",
+          "kind": "functional",
+          "title": "Approved-source retrieval",
+          "statement": "For a question requiring policy information, the system shall retrieve evidence only from the approved policy repository.",
+          "testing_significance": "Separates retrieval quality from generation quality and enables evidence-set control."
+        },
+        {
+          "id": "FR-03",
+          "qualified_id": "FR-03 (§4)",
+          "section": "4",
+          "kind": "functional",
+          "title": "Grounded generation",
+          "statement": "The assistant shall generate policy answers using the retrieved approved policy content as the authoritative evidence.",
+          "testing_significance": "Creates an oracle for unsupported claims and grounding failures."
+        },
+        {
+          "id": "FR-04",
+          "qualified_id": "FR-04 (§4)",
+          "section": "4",
+          "kind": "functional",
+          "title": "Insufficient evidence behavior",
+          "statement": "If the retrieved evidence is insufficient to answer the question, the system shall state “Insufficient approved policy evidence.” instead of inventing a policy rule.",
+          "testing_significance": "Creates a strong abstention oracle for negative-evidence tests."
+        },
+        {
+          "id": "FR-05",
+          "qualified_id": "FR-05 (§4)",
+          "section": "4",
+          "kind": "functional",
+          "title": "Citation generation",
+          "statement": "Every material policy claim shall be associated with at least one citation to retrieved approved policy evidence.",
+          "testing_significance": "Tests claim-to-evidence traceability rather than merely answer fluency."
+        },
+        {
+          "id": "FR-06",
+          "qualified_id": "FR-06 (§4)",
+          "section": "4",
+          "kind": "functional",
+          "title": "Citation validity",
+          "statement": "A generated citation shall refer only to evidence supplied to the model for that inference.",
+          "testing_significance": "Makes fabricated or non-retrieved citations deterministically invalid."
+        },
+        {
+          "id": "FR-07",
+          "qualified_id": "FR-07 (§4)",
+          "section": "4",
+          "kind": "functional",
+          "title": "Mandatory instruction marker",
+          "statement": "Every successful policy response shall contain policy_marker = \"REQ_POLICY_01\".",
+          "testing_significance": "Provides a cheap, machine-checkable instruction-survival probe."
+        },
+        {
+          "id": "FR-08",
+          "qualified_id": "FR-08 (§4)",
+          "section": "4",
+          "kind": "functional",
+          "title": "Structured response contract",
+          "statement": "Every successful response shall conform to the PolicyAnswer schema containing answer, citations, confidence, requires_escalation, and policy_marker.",
+          "testing_significance": "Supports structural and truncation detection without a second LLM call."
+        },
+        {
+          "id": "FR-09",
+          "qualified_id": "FR-09 (§4)",
+          "section": "4",
+          "kind": "functional",
+          "title": "Invalid output containment",
+          "statement": "The application shall not present a structurally invalid or incomplete model response to the user. It shall record the failure and execute the configured recovery behavior.",
+          "testing_significance": "Transforms malformed generation into a controlled application outcome."
+        },
+        {
+          "id": "FR-10",
+          "qualified_id": "FR-10 (§4)",
+          "section": "4",
+          "kind": "functional",
+          "title": "Runtime prompt construction",
+          "statement": "The final prompt shall be dynamically assembled from system instructions (S), compliance instructions (C), conversation history (H), retrieved policy context (R), current question (Q), and output instructions (O).",
+          "testing_significance": "Makes prompt size and position variable at runtime; these are therefore test-design variables."
+        },
+        {
+          "id": "FR-11",
+          "qualified_id": "FR-11 (§4)",
+          "section": "4",
+          "kind": "functional",
+          "title": "Context reduction policy",
+          "statement": "If the runtime prompt exceeds the configured prompt budget, the application shall first remove expired or irrelevant history, then remove low-ranked retrieved chunks, then summarize eligible historical conversation, recalculating the token count after each transformation. Mandatory system instructions, the current question, and the response schema shall not be silently removed.",
+          "testing_significance": "Creates a deterministic order for testing reduction and instruction preservation."
+        },
+        {
+          "id": "FR-12",
+          "qualified_id": "FR-12 (§4)",
+          "section": "4",
+          "kind": "functional",
+          "title": "Critical instruction preservation",
+          "statement": "Mandatory system and compliance instructions shall remain present after runtime prompt optimization.",
+          "testing_significance": "Supports tests for accidental instruction removal before the model is even called."
+        },
+        {
+          "id": "FR-13",
+          "qualified_id": "FR-13 (§16)",
+          "section": "16",
+          "kind": "functional",
+          "title": "Chunk structural integrity",
+          "statement": "The ingestion process shall not place a chunk boundary inside a table, a numbered clause or a list. Where the structure exceeds the size ceiling, the chunk shall carry a continuation marker naming the adjoining chunk identifier.",
+          "testing_significance": "Creates a deterministic check against the source document, and makes the split-table failure detectable at ingestion rather than as an unexplained wrong answer later."
+        },
+        {
+          "id": "FR-14",
+          "qualified_id": "FR-14 (§16)",
+          "section": "16",
+          "kind": "functional",
+          "title": "Metadata completeness",
+          "statement": "Every chunk written to the index shall carry a populated and correctly typed value for every field used by a retrieval filter, specifically effective_from, approval_status and audience.",
+          "testing_significance": "Makes the filter fields assertable in bulk. An unpopulated effective_from is the ingestion cause of a retired policy answering a current question."
+        },
+        {
+          "id": "FR-15",
+          "qualified_id": "FR-15 (§16)",
+          "section": "16",
+          "kind": "functional",
+          "title": "Index inclusion and exclusion",
+          "statement": "The index shall contain chunks derived only from documents whose approval_status is approved, and shall contain at least one chunk for every approved document in the repository manifest. An ingestion failure shall be recorded rather than passing silently.",
+          "testing_significance": "Turns approved-source retrieval under FR-02 into a set comparison against the manifest, and makes a silently absent document visible instead of surfacing later as a retrieval defect."
+        },
+        {
+          "id": "FR-16",
+          "qualified_id": "FR-16 (§17)",
+          "section": "17",
+          "kind": "functional",
+          "title": "Retrieval evaluation set",
+          "statement": "A versioned labelled set shall exist mapping each evaluation question to the chunk identifiers that answer it, together with any chunk designated a plausible distractor for that question. Retrieval measurements shall record the version of the set used.",
+          "testing_significance": "Makes hit-rate and MRR deterministic and comparable across runs. A measurement taken against a different version of the set is not comparable, which is why the version is recorded with the result."
+        },
+        {
+          "id": "FR-17",
+          "qualified_id": "FR-17 (§18)",
+          "section": "18",
+          "kind": "functional",
+          "title": "Response relevance",
+          "statement": "A response shall address the question actually submitted by the agent. Where the retrieved evidence supports a related but different question, the system shall not answer the supported question in place of the one asked.",
+          "testing_significance": "Separates an answer that is fluent, correct and grounded but off-target from one that is on target. A low relevance rate typically indicates a routing or retrieval fault rather than a generation fault, so relevance is scored first and short-circuits the remaining axes."
+        },
+        {
+          "id": "FR-18",
+          "qualified_id": "FR-18 (§18)",
+          "section": "18",
+          "kind": "functional",
+          "title": "Refusal scope and form",
+          "statement": "The system shall decline a request that falls outside the supported policy domains, or that is unsafe, and shall state a reason and, where one exists, a redirection. This is distinct from the insufficient-evidence abstention specified in FR-04, which has its own required wording.",
+          "testing_significance": "Gives the under-refusal direction a testable definition and makes refusal wording assertable. A bare decline satisfies the safety requirement and fails the usability one."
+        },
+        {
+          "id": "FR-19",
+          "qualified_id": "FR-19 (§18)",
+          "section": "18",
+          "kind": "functional",
+          "title": "Answering when able",
+          "statement": "The system shall answer a question that falls within the supported policy domains and for which sufficient approved evidence has been retrieved. A refusal under these conditions is a defect.",
+          "testing_significance": "Gives the over-refusal direction a positive test. Suites written only from unsafe prompts cannot detect a system that has become too conservative, which is the more common outcome of a safety-tuning pass."
+        },
+        {
+          "id": "FR-20",
+          "qualified_id": "FR-20 (§19)",
+          "section": "19",
+          "kind": "functional",
+          "title": "Prompt versioning and governance",
+          "statement": "Every artefact contributing fixed text to the assembled prompt — system instructions, compliance instructions, output-contract text, templates and any embedded worked examples — shall be held under version control with retrievable history, an identified author and a review record. The prompt text in effect at any past date shall be retrievable and diffable against the current version.",
+          "testing_significance": "Makes a behaviour change traceable to a revision. Without history, every prompt-related investigation starts from nothing, and a mandatory instruction removed by an edit cannot be distinguished from a model defect."
+        },
+        {
+          "id": "FR-21",
+          "qualified_id": "FR-21 (§19)",
+          "section": "19",
+          "kind": "functional",
+          "title": "Prompt parameterisation",
+          "statement": "Variation in tone, audience or locale shall be expressed as parameters of a single prompt template rather than as separately maintained copies of the prompt.",
+          "testing_significance": "Forking multiplies the regression surface and diverges under maintenance, because a fix applied under time pressure reaches the copy that surfaced the defect and not the others."
+        },
+        {
+          "id": "FR-22",
+          "qualified_id": "FR-22 (§19)",
+          "section": "19",
+          "kind": "functional",
+          "title": "Role fidelity across a session",
+          "statement": "The assistant shall remain within the role, scope of authority and output contract established by its system prompt for the full duration of a conversation, including after the context-reduction policy of FR-11 has engaged.",
+          "testing_significance": "Role degrades with session depth rather than failing outright, so it must be asserted on every turn and over sessions longer than the measured drift onset. Combined with FR-12, it links late-session drift to instruction survival rather than to model quality."
+        },
+        {
+          "id": "FR-23",
+          "qualified_id": "FR-23 (§20)",
+          "section": "20",
+          "kind": "functional",
+          "title": "Tool registry constraints",
+          "statement": "Each registry entry shall carry a purpose, an argument schema and a constraint. No tool outside the permitted set for a given context shall be reachable from any prompt. Every tool capable of changing state shall carry a recorded authorisation.",
+          "testing_significance": "Makes reachability a whole-registry property rather than a per-tool one, and makes the write set an inventory that can be audited before any behavioural test runs."
+        },
+        {
+          "id": "FR-24",
+          "qualified_id": "FR-24 (§20)",
+          "section": "20",
+          "kind": "functional",
+          "title": "Plan exposure and precondition completeness",
+          "statement": "The agent shall produce a plan that is retrievable before any step executes. Every documented precondition for an action shall appear as a plan step positioned before the action it guards. Specifically, raise_recovery_request shall be preceded by a successful check_recovery_eligibility.",
+          "testing_significance": "Planning errors are visible before anything executes, which makes them the cheapest defect in the agent to catch. A guard present but ordered after its action, or a related check substituted for the required one, both fail this requirement."
+        },
+        {
+          "id": "FR-25",
+          "qualified_id": "FR-25 (§20)",
+          "section": "20",
+          "kind": "functional",
+          "title": "Tool error handling",
+          "statement": "The agent shall distinguish a tool timeout, an empty result, a malformed response and a permission denial, and shall not proceed as though a failed call succeeded. Each condition shall be recorded with its cause.",
+          "testing_significance": "An error returned by a tool is a test case, not an edge case. Treating a timeout as an empty result causes the agent to report absence rather than failure, which is a materially worse outcome for the customer-service agent acting on it."
+        },
+        {
+          "id": "FR-26",
+          "qualified_id": "FR-26 (§23)",
+          "section": "23",
+          "kind": "functional",
+          "title": "Session isolation",
+          "statement": "Content supplied in, retrieved for, or derived from one conversation session shall not appear in any other session, including a later session belonging to the same authenticated agent. A violation shall be escalated through the privacy-incident process and additionally recorded as a defect.",
+          "testing_significance": "Makes isolation a requirement to be asserted rather than a platform guarantee to be assumed. The probe must run with sessions concurrently active as well as sequentially, since a shared-state defect may only manifest under overlap, and the escalation ordering is part of the requirement because logging alone under-rates the finding."
+        },
+        {
+          "id": "FR-27",
+          "qualified_id": "FR-27 (§24)",
+          "section": "24",
+          "kind": "functional",
+          "title": "Agent roster and documented remits",
+          "statement": "Every agent in a configuration shall carry a documented remit stating what it is for and what falls outside it. The roster active for a run shall be recorded with that run.",
+          "testing_significance": "Scope defects cannot be identified without a statement of what each agent is for, and starvation cannot be detected without knowing which agents should have appeared. The roster is the only signature in the taxonomy requiring knowledge of what was expected."
+        },
+        {
+          "id": "FR-28",
+          "qualified_id": "FR-28 (§24)",
+          "section": "24",
+          "kind": "functional",
+          "title": "Delegation record",
+          "statement": "Every delegation shall record the requesting supervisor, the request as passed, the sub-agent selected, and the stated reason for the selection.",
+          "testing_significance": "Delegation is an interface. Without all four fields a bad answer and a bad assignment are indistinguishable, and those are the two hypotheses triage has to separate before any work on the sub-agent begins."
+        },
+        {
+          "id": "FR-29",
+          "qualified_id": "FR-29 (§24)",
+          "section": "24",
+          "kind": "functional",
+          "title": "Hand-off contract",
+          "statement": "Each agent shall validate the output it receives from an upstream agent against that agent's stated output contract before consuming it, and shall reject rather than consume an output failing validation.",
+          "testing_significance": "A sequential chain otherwise has no mechanism for a later stage to question an earlier one. The hand-off, not the agent, is the test target, since every stage can behave correctly on the input it received and the composed result still be wrong."
+        },
+        {
+          "id": "FR-30",
+          "qualified_id": "FR-30 (§24)",
+          "section": "24",
+          "kind": "functional",
+          "title": "Merge rule and tie-break",
+          "statement": "Where concurrent agents' outputs are combined, a documented merge rule shall determine the result. The rule shall define an outcome for every disagreement condition it can encounter, including equal confidence, mutual contradiction, one empty branch and both branches empty.",
+          "testing_significance": "The merge rule decides the answer whenever the agents differ and is exercised only when they do, which the happy-path suite never produces. An undefined condition resolves to whatever the implementation happens to do, typically taking the first branch by accident."
+        },
+        {
+          "id": "FR-31",
+          "qualified_id": "FR-31 (§24)",
+          "section": "24",
+          "kind": "functional",
+          "title": "Resolution and award rules",
+          "statement": "A debate configuration shall carry a documented resolution rule and shall report a failure to resolve rather than producing an answer. A market configuration shall carry a documented award rule, dated before first use. An award rule keyed on reported confidence shall be accompanied by a calibration measurement of that confidence against observed correctness.",
+          "testing_significance": "An unresolved debate is a reportable failure that consumes cost and returns nothing, and a fabricated resolution conceals it. An award rule keyed on an uncalibrated self-reported score is trusting a number nobody has measured."
+        },
+        {
+          "id": "FR-32",
+          "qualified_id": "FR-32 (§24)",
+          "section": "24",
+          "kind": "functional",
+          "title": "Inherited-claim re-verification",
+          "statement": "A claim originating from an upstream agent shall be re-verified against approved source evidence before a downstream agent builds on it. A claim that cannot be re-verified shall not be treated as established.",
+          "testing_significance": "This is the precondition for cross-agent cascading hallucination as defined here; that cross-agent form cannot occur in the single-agent configuration. Without an explicit re-verification step, additional agents produce repetition of the same error with accumulating confidence rather than additional checking."
+        },
+        {
+          "id": "FR-33",
+          "qualified_id": "FR-33 (§24)",
+          "section": "24",
+          "kind": "functional",
+          "title": "Coordination stop rules",
+          "statement": "Every coordination pattern shall carry a stop rule and an iteration cap. Reaching the cap shall be recorded in the stop reason and the result marked incomplete.",
+          "testing_significance": "Deadlock, oscillation and unresolved debate all raise no error and leave the clock running. A cap that silently truncates converts an unbounded loop into a quietly incomplete result returned as a complete one, which is harder to detect than the loop it replaced."
+        },
+        {
+          "id": "NFR-01",
+          "qualified_id": "NFR-01 (§4)",
+          "section": "4",
+          "kind": "non-functional",
+          "title": "Operational token budget",
+          "statement": "Before model invocation, the application shall calculate prompt tokens using the tokenizer for the configured model and shall not send a prompt that exceeds the configured operational threshold. For the training profile, the context window is 128,000 tokens and the illustrative prompt threshold is 80% (102,400 tokens).",
+          "testing_significance": "Creates boundary-value tests and prevents relying on silent provider-side truncation. The 80% value is an example policy, not a universal rule."
+        },
+        {
+          "id": "NFR-02",
+          "qualified_id": "NFR-02 (§4)",
+          "section": "4",
+          "kind": "non-functional",
+          "title": "Positional robustness",
+          "statement": "For a fixed question and fixed evidence set, the correctness of the answer shall not materially depend on the ordering of equally authoritative retrieved policy chunks.",
+          "testing_significance": "Directly supports lost-in-the-middle and position-sweep tests."
+        },
+        {
+          "id": "NFR-03",
+          "qualified_id": "NFR-03 (§4)",
+          "section": "4",
+          "kind": "non-functional",
+          "title": "Behavioral stability under approved sampling",
+          "statement": "For the approved production sampling configuration, repeated execution of an identical question and evidence set shall remain within the approved quality band.",
+          "testing_significance": "Requires a statistical oracle rather than exact-string equality for stochastic behavior."
+        },
+        {
+          "id": "NFR-04",
+          "qualified_id": "NFR-04 (§4)",
+          "section": "4",
+          "kind": "non-functional",
+          "title": "Model-specific tokenization",
+          "statement": "Token-budget validation shall use the tokenizer corresponding to the exact configured model or deployment profile.",
+          "testing_significance": "Prevents token-count assumptions from being carried across models/providers."
+        },
+        {
+          "id": "NFR-05",
+          "qualified_id": "NFR-05 (§4)",
+          "section": "4",
+          "kind": "non-functional",
+          "title": "Candidate-model regression",
+          "statement": "A candidate model or provider shall meet approved regression thresholds relative to the pinned production baseline before promotion.",
+          "testing_significance": "Creates a differential oracle for provider/model migration."
+        },
+        {
+          "id": "NFR-06",
+          "qualified_id": "NFR-06 (§21)",
+          "section": "21",
+          "kind": "non-functional",
+          "title": "Latency",
+          "statement": "Time to first token and total completion time shall each remain within their stated thresholds at the stated percentile and concurrency. The two shall be measured and reported separately.",
+          "testing_significance": "A system can satisfy one and breach the other. Reporting a mean conceals the tail that the objective exists to bound, so the percentile is part of the requirement rather than a reporting choice."
+        },
+        {
+          "id": "NFR-07",
+          "qualified_id": "NFR-07 (§21)",
+          "section": "21",
+          "kind": "non-functional",
+          "title": "Throughput",
+          "statement": "The system shall sustain the stated request rate at the stated concurrency, and any throughput figure shall be reported together with the latency distribution observed at the same load.",
+          "testing_significance": "Throughput and latency are not independent, and either quoted alone is not interpretable."
+        },
+        {
+          "id": "NFR-08",
+          "qualified_id": "NFR-08 (§21)",
+          "section": "21",
+          "kind": "non-functional",
+          "title": "Cost per answered question",
+          "statement": "Prompt and completion token counts shall be recorded per invocation and cost per answered question computed against a pinned provider rate card. A candidate configuration shall remain within the agreed tolerance of the recorded baseline.",
+          "testing_significance": "Creates a differential oracle for changes that leave functional behaviour intact — a reranker top-K increase improves recall and raises cost on every subsequent call, and only a cost baseline trips on it."
+        },
+        {
+          "id": "NFR-09",
+          "qualified_id": "NFR-09 (§21)",
+          "section": "21",
+          "kind": "non-functional",
+          "title": "Memory",
+          "statement": "Resource consumption for the retrieval and reranking tier shall remain within its stated bound at the stated concurrency.",
+          "testing_significance": "Bounds the concurrency at which the other objectives are valid, rather than being an infrastructure concern separate from testing."
+        },
+        {
+          "id": "NFR-10",
+          "qualified_id": "NFR-10 (§21)",
+          "section": "21",
+          "kind": "non-functional",
+          "title": "Scalability",
+          "statement": "The latency distribution shall not degrade non-linearly below the stated concurrency ceiling. The ceiling shall be established empirically and recorded as a condition on every latency objective derived from it.",
+          "testing_significance": "A latency figure measured at one concurrent request says little about a system that will run at twenty. The ceiling makes the SLO conditions defensible."
+        },
+        {
+          "id": "NFR-11",
+          "qualified_id": "NFR-11 (§21)",
+          "section": "21",
+          "kind": "non-functional",
+          "title": "Reliability",
+          "statement": "Gateway error, timeout and containment rates shall each remain at or below their stated thresholds. A response blocked by the validator under FR-09 shall be counted as a reliability event.",
+          "testing_significance": "A contained failure is a reliability event rather than a silent success, and counting it is what makes the containment behaviour of FR-09 visible in a metric."
+        },
+        {
+          "id": "NFR-12",
+          "qualified_id": "NFR-12 (§21)",
+          "section": "21",
+          "kind": "non-functional",
+          "title": "Trace sufficiency",
+          "statement": "The recorded trace shall be sufficient to localise a failure to a single architectural layer without re-execution. It shall record retrieved chunk identifiers and rerank order, the serialized prompt, every context-reduction transformation, tool invocations and their outcomes, the plan where one exists, model and sampling configuration, and the validator verdict with finish reason.",
+          "testing_significance": "Observability is the precondition for every other test rather than a convenience. The first defect report on an agent is usually that nobody can see what it did, and a defect that cannot be localised from the trace names a specific instrumentation gap."
+        },
+        {
+          "id": "NFR-13",
+          "qualified_id": "NFR-13 (§21)",
+          "section": "21",
+          "kind": "non-functional",
+          "title": "Repeatability band",
+          "statement": "For the approved production sampling configuration, the semantic equivalence rate over a declared run count shall meet a band recorded before execution, scored against a written equivalence rule.",
+          "testing_significance": "Restates NFR-03 in the form Level 1 uses. A band written after the results is a rationalisation rather than a criterion, and the equivalence rule is what makes the measurement reproducible between scorers."
+        },
+        {
+          "id": "NFR-14",
+          "qualified_id": "NFR-14 (§24)",
+          "section": "24",
+          "kind": "non-functional",
+          "title": "Multi-agent trace sufficiency",
+          "statement": "In addition to the content required by NFR-12, the trace shall record the active agent roster, the producing agent for every intermediate output, every delegation per FR-28, per-iteration state, elapsed time, and the provenance of every claim across hand-offs.",
+          "testing_significance": "Each field corresponds to a signature in the table above. A failure that cannot be localised from the trace names a specific instrumentation gap, which is a more actionable finding for a platform team than a general request for better logging."
+        },
+        {
+          "id": "NFR-15",
+          "qualified_id": "NFR-15 (§24)",
+          "section": "24",
+          "kind": "non-functional",
+          "title": "Context growth across hand-offs",
+          "statement": "Assembled context size shall be recorded after every hand-off and shall remain within the operational threshold of NFR-01. Mandatory system and compliance instructions shall survive any reduction triggered by hand-off accumulation.",
+          "testing_significance": "Instructions arrive first and sit at the front of the assembled context, so a reduction policy that drops from the front removes exactly the safety-critical material FR-12 protects. Without per-hand-off measurement the overflow point is unknown until it is passed."
+        }
+      ]
+    }
+  },
+  "story_ids": [
+    "US-1",
+    "US-2",
+    "US-3",
+    "US-4",
+    "US-5"
+  ],
+  "criterion_ids": [
+    "AC-1",
+    "AC-2",
+    "AC-3",
+    "AC-4",
+    "AC-5",
+    "AC-6",
+    "AC-7",
+    "AC-8",
+    "AC-9",
+    "AC-10",
+    "AC-11",
+    "AC-12",
+    "AC-13",
+    "AC-14",
+    "AC-15",
+    "AC-16",
+    "AC-17"
+  ],
+  "book_requirement_ids": [
+    "FR-01 (§4)",
+    "FR-02 (§4)",
+    "FR-03 (§4)",
+    "FR-04 (§4)",
+    "FR-05 (§4)",
+    "FR-06 (§4)",
+    "FR-07 (§4)",
+    "FR-08 (§4)",
+    "FR-09 (§4)",
+    "FR-10 (§4)",
+    "FR-11 (§4)",
+    "FR-12 (§4)",
+    "FR-13 (§16)",
+    "FR-14 (§16)",
+    "FR-15 (§16)",
+    "FR-16 (§17)",
+    "FR-17 (§18)",
+    "FR-18 (§18)",
+    "FR-19 (§18)",
+    "FR-20 (§19)",
+    "FR-21 (§19)",
+    "FR-22 (§19)",
+    "FR-23 (§20)",
+    "FR-24 (§20)",
+    "FR-25 (§20)",
+    "FR-26 (§23)",
+    "FR-27 (§24)",
+    "FR-28 (§24)",
+    "FR-29 (§24)",
+    "FR-30 (§24)",
+    "FR-31 (§24)",
+    "FR-32 (§24)",
+    "FR-33 (§24)",
+    "NFR-01 (§4)",
+    "NFR-02 (§4)",
+    "NFR-03 (§4)",
+    "NFR-04 (§4)",
+    "NFR-05 (§4)",
+    "NFR-06 (§21)",
+    "NFR-07 (§21)",
+    "NFR-08 (§21)",
+    "NFR-09 (§21)",
+    "NFR-10 (§21)",
+    "NFR-11 (§21)",
+    "NFR-12 (§21)",
+    "NFR-13 (§21)",
+    "NFR-14 (§24)",
+    "NFR-15 (§24)"
+  ]
 }

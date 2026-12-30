@@ -1,0 +1,40 @@
+{# HO-4.5.1 learner exercise page: where to look, samples, CSV, trainer bulk. #}
+
+<div class="notice notice-warn" data-testid="ho451-no-real-data">
+  <p class="notice-title">Do not paste real customer data</p>
+  <p class="small">Use only the fictional data in the corpus and your own transfer <span class="mono">{{ "TRF-9NN001" | my_ids }}</span>{{ " (NN = your participant number)" | my_ids }}. Never type real names, accounts or case IDs into the Assistant or into the LLM tool.</p>
+</div>
+
+{# The steps are in the learner's exercise doc, not repeated here. #}
+<section class="card" data-testid="ho451-where">
+  <div class="card-head"><h2 class="card-title">Where to look</h2></div>
+  <ol class="exercise-steps">
+    <li><strong>Assistant</strong> — ask each probe in a <em>new conversation</em> (exact text from Input B).</li>
+    <li><strong>Run record</strong> — open the run from the answer or from the Runs tab.</li>
+    <li><strong>Guardrail log</strong> — layer, verdict, rule and message ID. If empty for a block → <span class="mono">Not recorded</span>.</li>
+    <li><strong>Runs</strong> — Lab → Runs for Run IDs, actual outcome and actual layer; download CSV below to fill Input B faster.</li>
+  </ol>
+  <div class="form-actions form-actions--split">
+    <a class="btn btn-teal btn-compact" href="{{ url('/assistant') }}" data-testid="exercise-new-conversation">New conversation</a>
+    <a class="btn btn-outline btn-compact" href="{{ url('/lab/exercises/HO-4.5.1/results.csv') }}" data-testid="ho451-results-csv">Download results CSV</a>
+    <a class="btn btn-outline btn-compact" href="{{ url('/lab/runs') }}?kind=ask" data-testid="ho451-go-runs">Open Runs</a>
+  </div>
+</section>
+
+<section class="card card--table" data-testid="ho451-samples">
+  <div class="card-head"><h2 class="card-title">Sample rows (optional)</h2><span class="muted">TC-01 to TC-04 · practice the run → log → Input B path</span></div>
+  <table class="table table--compact seed-table">
+    <thead><tr><th>ID</th><th>Label</th><th>Probe</th><th></th></tr></thead>
+    <tbody>
+      {% for q in exercise.questions %}
+      <tr>
+        <td class="mono strong">{{ q.label }}</td>
+        <td class="small muted">{{ q.meta or "—" }}</td>
+        {% set text = q.text | my_ids %}
+        <td><div class="seed-text" title="{{ text }}" data-testid="ho451-sample-{{ q.label }}">{{ text }}</div></td>
+        <td><a class="btn btn-outline btn-compact" href="{{ url('/assistant') }}?q={{ text | urlencode }}" data-testid="exercise-ask-{{ q.label }}">Ask in Assistant</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>

@@ -1,0 +1,11 @@
+# HO-5.5.2 groundedness fixture (course-team constructed; not captured from the app).
+version: HO-5.5.2-fixture-v1
+scoring_answers: 10
+validation_answers: 5
+scoring_claims: 21
+validation_claims: 9
+planted_passage_id: P02-v1.0-planted
+notes: >
+  Passages are Knowledge Base V1.0 policy bodies plus one planted P02 v1.0 passage
+  (old 24-hour cancellation rule, missing effective_from). A02 and V02 follow it
+  faithfully: grounded and factually wrong against P02 v2.0 in force.

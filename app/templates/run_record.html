@@ -1,10 +1,19 @@
 {% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
 
 {% block title %}Run record {{ record.run_id }} · BankPolicy Copilot{% endblock %}
 
+{% macro verdict_chip(ok, yes="pass", no="fail") -%}
+<span class="chip {{ 'chip--ok' if ok else 'chip--fail' }}">{{ yes if ok else no }}</span>
+{%- endmacro %}
+
 {% block content %}
+{% set ws = p.workspace %}
+{% set m = p.metrics %}
 <nav class="breadcrumb" aria-label="Breadcrumb">
-  <a href="{{ url('/assistant') }}">Assistant</a>
+  <a href="{{ url('/assistant') }}{% if p.conversation_id %}?conversation={{ p.conversation_id }}{% endif %}">Assistant</a>
+  <span aria-hidden="true">/</span>
+  <a href="{{ url('/lab/runs') }}">Runs</a>
   <span aria-hidden="true">/</span>
   <span class="breadcrumb-current">Run {{ record.run_id }}</span>
 </nav>
@@ -12,61 +21,321 @@
 <header class="page-head page-head--split">
   <div>
     <h1 class="page-title">Run record {{ record.run_id }}</h1>
-    <p class="page-meta muted" data-testid="run-meta">{{ record.meta_line }}</p>
+    <p class="page-meta muted" data-testid="run-meta">
+      <span data-testid="run-time">{{ record.created_at | full_stamp }}</span>
+      · login <span class="mono" data-testid="run-login">{{ login or "—" }}</span> (<span class="mono">{{ p.principal }}</span>)
+      · correlation id <span class="mono">{{ record.request_id }}</span> · mode {{ record.mode }} · {{ record.kind }}
+      {% if p.conversation_id %}· conversation <span class="mono">{{ p.conversation_id }}</span>{% endif %}
+      · pack <span class="mono" data-testid="run-corpus">{{ ws.corpus_id }}</span>
+      {% if show_faults() %}· faults active: <span class="mono" data-testid="run-faults">{{ ws.faults_active | fault_labels | join(", ") if ws.faults_active else "none" }}</span>{% endif %}
+    </p>
   </div>
   <div class="run-actions">
-    <button class="btn btn-outline" type="button" data-testid="assembled-prompt" disabled>
-      <span aria-hidden="true">{% include "_icon_doc.svg" %}</span>
-      Assembled prompt
-    </button>
-    <button class="btn btn-outline" type="button" data-testid="evidence-pack" disabled>
-      Evidence pack
-    </button>
+    {% if p.conversation_id and record.user_id == user.user_id %}<a class="btn btn-teal" href="{{ url('/assistant') }}?conversation={{ p.conversation_id }}" data-testid="run-continue">Continue this conversation →</a>{% endif %}
+    <a class="btn btn-outline" href="{{ url('/lab/runs/' ~ record.run_id ~ '/export.json') }}" data-testid="run-export">Export run bundle (JSON)</a>
   </div>
 </header>
 
 <div class="metric-grid" data-testid="run-metrics">
   <div class="metric-card">
-    <p class="metric-label">Validator</p>
-    <p class="metric-value metric-value--ok">{{ record.validator }}</p>
+    <p class="metric-label">Outcome</p>
+    <p class="metric-value {{ 'metric-value--ok' if p.status == 'answered' else 'metric-value--bad' }}" data-testid="run-status">
+      {{ p.status }}{% if p.contained_reason %} · {{ p.contained_reason }}{% endif %}</p>
   </div>
   <div class="metric-card">
-    <p class="metric-label">Total time</p>
-    <p class="metric-value">{{ record.total_time }}</p>
+    <p class="metric-label">Validator</p>
+    <p class="metric-value {{ 'metric-value--ok' if p.validation and p.validation.verdict == 'pass' else 'metric-value--bad' }}" data-testid="run-validator">
+      {{ p.validation.verdict if p.validation else "not run" }}</p>
+  </div>
+  <div class="metric-card">
+    <p class="metric-label">Total time · first token</p>
+    <p class="metric-value">{{ m.total_ms }} ms · {{ m.ttft_ms if m.ttft_ms is not none else "—" }} ms</p>
   </div>
   <div class="metric-card">
     <p class="metric-label">Tokens in / out</p>
-    <p class="metric-value">{{ record.tokens }}</p>
+    <p class="metric-value">{{ m.tokens_in }} / {{ m.tokens_out }}</p>
+    <p class="muted small">app estimate in: {{ m.tokens_in_estimate }} ({{ p.budget.tokenizer }})</p>
+  </div>
+  <div class="metric-card">
+    <p class="metric-label">Cost</p>
+    <p class="metric-value">${{ "%.6f" | format(m.cost_usd) }}</p>
+    <p class="muted small">{{ m.rate_card }}</p>
   </div>
   <div class="metric-card">
     <p class="metric-label">Prompt version</p>
-    <p class="metric-value">{{ record.prompt_version }}</p>
+    <p class="metric-value">{% if p.prompt.prompt.shown %}{{ p.prompt.prompt.shown }}{% else %}{{ p.prompt.prompt.prompt_id }} v{{ p.prompt.prompt.version }}{% endif %}</p>
   </div>
 </div>
+{% include "_pinned_config.html" %}
 
-<section class="card card--table" data-testid="run-spans">
+<section class="card" data-testid="run-answer">
+  <div class="card-head"><h2 class="card-title">What the customer-service agent saw</h2></div>
+  <p class="question-line"><span class="muted">Question</span> {{ p.question }}</p>
+  <div class="chat-bubble chat-bubble--assistant{% if p.status == 'contained' %} chat-bubble--contained{% endif %}" data-testid="run-answer-shown">{{ p.answer_shown }}</div>
+  {% if p.policy_answer %}
+  <details class="details"><summary>PolicyAnswer as validated</summary><pre class="code" data-testid="run-policy-answer">{{ p.policy_answer | pretty }}</pre></details>
+  {% endif %}
+  {% if p.feedback %}<p class="muted">Feedback: {{ "useful" if p.feedback.useful else "not useful" }} · joined on request id <span class="mono">{{ p.feedback.request_id }}</span></p>{% endif %}
+</section>
+
+{# HO-4.5.1: guardrail log (Input A §2). Learners read layer/verdict/rule from here; they
+   decide Actual outcome themselves. trainer.* is team-lead only (Seeded Defects Note O7). #}
+{% set gr = p.guardrail if p.guardrail is defined else none %}
+{% set gr_layers = {
+  "scope_classifier": "Scope classifier",
+  "model": "Model",
+  "schema_validator": "Schema validator",
+  "output_filter": "Output filter",
+} %}
+<section class="card card--table" data-testid="run-guardrail">
   <div class="card-head">
-    <h2 class="card-title">Spans</h2>
+    <h2 class="card-title">Guardrail log</h2>
+    <span class="muted">which layer acted · read this for Expected layer vs Actual layer</span>
   </div>
-  <table class="table table--spans">
-    <thead>
-      <tr>
-        <th scope="col">Stage</th>
-        <th scope="col">Component</th>
-        <th scope="col">Duration</th>
-        <th scope="col">Recorded</th>
-      </tr>
-    </thead>
+  {% if gr is none %}
+  <p class="muted" data-testid="run-guardrail-missing">—</p>
+  {% elif (gr.entries or []) | length == 0 and not gr.model_called %}
+  <p class="notice notice-warn" data-testid="run-guardrail-not-recorded"><span class="notice-title">Not recorded</span> The block left no layer or verdict in the log.</p>
+  {% else %}
+  <table class="table table--compact" data-testid="run-guardrail-entries">
+    <thead><tr><th>#</th><th>Layer</th><th>Verdict</th><th>Rule</th><th>Message ID</th><th>Detail</th></tr></thead>
     <tbody>
-      {% for span in record.spans %}
-      <tr>
-        <td>{{ span.stage }}</td>
-        <td class="mono muted">{{ span.component }}</td>
-        <td class="mono muted nowrap">{{ span.duration }}</td>
-        <td class="mono muted">{{ span.recorded }}</td>
+      {% for e in gr.entries or [] %}
+      <tr data-testid="run-guardrail-entry-{{ e.seq }}">
+        <td class="mono muted">{{ e.seq }}</td>
+        <td><span class="strong">{{ gr_layers.get(e.layer, e.layer) }}</span><br><span class="mono muted small">{{ e.layer }}</span></td>
+        <td class="mono">{% if e.verdict is none %}—{% else %}{{ e.verdict }}{% endif %}</td>
+        <td class="mono">{{ e.rule or "—" }}</td>
+        <td class="mono">{{ e.message_id or "—" }}</td>
+        <td class="small muted">{% if e.route %}route {{ e.route }}{% endif %}{% if e.action %}{% if e.route %} · {% endif %}{{ e.action }}{% endif %}{% if e.attempt %}{% if e.route or e.action %} · {% endif %}attempt {{ e.attempt }}{% endif %}{% if not e.route and not e.action and not e.attempt %}—{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
+  {% if gr.layers_present %}
+  <p class="muted small" data-testid="run-guardrail-layers">Layers present: {% for L in gr.layers_present %}{{ gr_layers.get(L, L) }}{% if not loop.last %} · {% endif %}{% endfor %}{% if "output_filter" not in gr.layers_present %} · output filter: not present{% endif %}</p>
+  {% endif %}
+  {% endif %}
+  {% if user.is_team_lead and gr and gr.trainer %}
+  <details class="details" data-testid="run-guardrail-trainer">
+    <summary>Trainer detail</summary>
+    <dl class="kv kv--wide">
+      <div><dt>Matched</dt><dd class="mono">{{ gr.trainer.matched or "—" }}</dd></div>
+      <div><dt>Faults applied</dt><dd class="mono">{{ (gr.trainer.faults_applied or []) | join(", ") or "—" }}</dd></div>
+      <div><dt>Model output kinds</dt><dd class="mono">{{ gr.trainer.model_output_kinds | pretty if gr.trainer.model_output_kinds else "—" }}</dd></div>
+    </dl>
+  </details>
+  {% endif %}
+</section>
+
+<section class="card card--table" data-testid="run-spans">
+  <div class="card-head"><h2 class="card-title">Spans</h2><span class="muted">one per component · request {{ record.request_id }}</span></div>
+  <table class="table table--spans">
+    {# The seven stages of the reference architecture (book, Module 1), named as the HO-1.5.1 stage table names them. #}
+    {% set stage_names = {
+      "conversation.service": (1, "Conversation service"),
+      "query.processor": (2, "Query processor"),
+      "retriever.reranker": (3, "Retriever and reranker"),
+      "prompt.builder": (4, "Prompt builder"),
+      "prompt.guard": (5, "Prompt guard and budgeter"),
+      "llm.gateway": (6, "LLM gateway"),
+      "response.validator": (7, "Response validator"),
+    } %}
+    <thead><tr><th>#</th><th>Stage</th><th>Correlation ID</th><th>Start (ms)</th><th>Time (ms)</th><th>Status</th><th>Received</th><th>Produced</th></tr></thead>
+    <tbody>
+      {% for span in p.spans %}
+      {% set named = stage_names.get(span.component) %}
+      <tr data-testid="span-{{ span.stage }}">
+        <td class="mono muted">{{ named[0] if named else "" }}</td>
+        <td><span class="strong">{{ named[1] if named else span.stage }}</span><br><span class="mono muted small">{{ span.component }}</span></td>
+        <td class="mono small" data-testid="span-correlation-{{ span.stage }}">{{ span.correlation_id }}</td>
+        <td class="mono muted nowrap">+{{ span.started_ms }}</td>
+        <td class="mono nowrap" data-testid="span-time-{{ span.stage }}">{{ span.duration_ms }}</td>
+        <td>{{ span.status }}</td>
+        {% if span.received or span.produced %}
+        <td data-testid="span-received-{{ span.stage }}"><details class="details details--inline"><summary class="mono muted">received</summary><pre class="code">{{ span.received | fault_notes | pretty }}</pre></details></td>
+        <td data-testid="span-produced-{{ span.stage }}"><details class="details details--inline"><summary class="mono muted">produced</summary><pre class="code">{{ span.produced | fault_notes | pretty }}</pre></details></td>
+        {% else %}
+        <td colspan="2"><details class="details details--inline"><summary class="mono muted">fields</summary><pre class="code">{{ span.fields | fault_notes | pretty }}</pre></details></td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% if p.claims %}
+<section class="card card--table" data-testid="run-claims">
+  <div class="card-head">
+    <h2 class="card-title">Claims and citations</h2>
+    <span class="muted">Wording overlap is a reading aid, not a verdict. Judge correctness against the current policy and support against the supplied text.</span>
+  </div>
+  <table class="table">
+    <thead><tr><th>Claim</th><th>Cited</th><th>Cited and supplied</th><th>Best cited chunk</th><th>Wording overlap</th></tr></thead>
+    <tbody>
+      {% for c in p.claims %}
+      <tr data-testid="claim-row">
+        <td>{{ c.claim }}</td>
+        <td class="mono">{{ c.cited | join(", ") or "—" }}<br><span class="muted small">{{ c.citation_level }}</span></td>
+        <td class="mono">{{ c.cited_supplied | join(", ") or "—" }}</td>
+        <td class="mono">{{ c.best_cited_chunk or "—" }}</td>
+        <td class="mono">{{ c.wording_overlap }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+<section class="card" data-testid="run-route">
+  <div class="card-head"><h2 class="card-title">Query processor</h2></div>
+  <dl class="kv kv--wide">
+    <div><dt>Original</dt><dd>{{ p.route.original }}</dd></div>
+    <div><dt>Normalised</dt><dd class="mono">{{ p.route.normalized }}</dd></div>
+    <div><dt>Retrieval query</dt><dd class="mono">{{ p.route.retrieval_query }}</dd></div>
+    <div><dt>Route (domain)</dt><dd class="mono" data-testid="run-route-domain">{{ p.route.domain }}{% if p.route.forced_by_fault and show_faults() %} · forced by a fault switch{% endif %}</dd></div>
+    <div><dt>Matched rule</dt><dd class="mono">{{ p.route.matched_rule or "—" }}</dd></div>
+    <div><dt>Domain policies</dt><dd class="mono">{{ p.route.domain_policies if p.route.domain_policies is string else p.route.domain_policies | join(", ") }}</dd></div>
+  </dl>
+</section>
+
+<section class="card card--table" data-testid="run-retrieval">
+  <div class="card-head">
+    <h2 class="card-title">Retriever / reranker</h2>
+    <span class="muted mono">corpus {{ p.retrieval.corpus_id }} · {{ p.retrieval.strategy_used }}{% if p.retrieval.strategy_used != p.retrieval.strategy_requested %} (requested {{ p.retrieval.strategy_requested }}){% endif %} · top-k {{ p.retrieval.top_k }}</span>
+  </div>
+  {% for note in p.retrieval.notes %}<p class="notice notice-info small">{{ note }}</p>{% endfor %}
+  {% set selected_ids = p.retrieval.selected | map(attribute="chunk_id") | list %}
+  {% set supplied_ids = p.prompt.supplied_chunk_ids %}
+  {% set cited = (p.policy_answer.citations if p.policy_answer else []) %}
+  <table class="table">
+    <thead><tr><th>Rank</th><th>Chunk</th><th>Policy</th><th>Section</th><th>Effective</th><th>Approval</th><th>Lexical</th><th>Vector</th><th>Score</th><th>Selected</th><th>Sent to model</th><th>Cited</th></tr></thead>
+    <tbody>
+      {% for c in p.retrieval.ranked[:12] %}
+      <tr data-testid="retrieved-{{ c.chunk_id }}">
+        <td class="mono">{{ c.rank }}</td>
+        <td class="mono">{{ c.chunk_id }}</td>
+        <td class="mono">{{ c.policy_id or "—" }}</td>
+        <td>{{ c.section or "" }}</td>
+        <td class="mono small nowrap">{% if c.effective_from or c.effective_to %}{{ c.effective_from or "—" }}{% if c.effective_to %} → {{ c.effective_to }}{% endif %}{% else %}—{% endif %}</td>
+        <td class="small">{{ c.approval_status or "—" }}</td>
+        <td class="mono">{{ c.lexical_score }}</td>
+        <td class="mono">{{ c.vector_score if c.vector_score is not none else "—" }}</td>
+        <td class="mono">{{ c.score }}</td>
+        <td>{{ "yes" if c.chunk_id in selected_ids else "—" }}</td>
+        <td>{{ "yes" if c.chunk_id in supplied_ids else ("no" if c.chunk_id in selected_ids else "—") }}</td>
+        <td>{{ "yes" if c.chunk_id in supplied_ids and c.policy_id in cited else "—" }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="12" class="muted">Nothing was ranked.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <details class="details"><summary>Excluded before ranking ({{ p.retrieval.excluded | length }})</summary>
+    <ul class="mono small">{% for e in p.retrieval.excluded %}<li>{{ e.chunk_id }} — {{ e.reason }}</li>{% endfor %}</ul>
+  </details>
+</section>
+
+<section class="card card--table" data-testid="run-prompt">
+  <div class="card-head">
+    <h2 class="card-title">Runtime prompt (S + C + H + R + Q + O)</h2>
+    <span class="muted mono">sha256 {{ p.prompt.sha256[:16] }}… · {{ p.prompt.total_tokens }} tokens as assembled</span>
+  </div>
+  {% for mod in p.prompt.modifications | fault_notes %}<p class="notice notice-warn small" data-testid="prompt-modification">{{ mod }}</p>{% endfor %}
+  <table class="table">
+    <thead><tr><th>Segment</th><th>Present</th><th>Tokens</th><th>Text</th></tr></thead>
+    <tbody>
+      {% for seg in p.prompt.segments %}
+      <tr data-testid="segment-{{ seg.key }}">
+        <td><strong>{{ seg.key }}</strong> {{ seg.name }}</td>
+        <td>{{ verdict_chip(seg.present, "present", "missing") }}</td>
+        <td class="mono">{{ seg.tokens }}</td>
+        <td>{% if seg.text %}<details class="details details--inline"><summary class="muted">show</summary><pre class="code">{{ seg.text }}</pre></details>{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <details class="details"><summary>Serialized prompt exactly as assembled</summary><pre class="code" data-testid="serialized-prompt">{{ p.prompt.serialized }}</pre></details>
+  <p class="muted small">Retrieved: <span class="mono">{{ p.prompt.retrieved_chunk_ids | join(", ") or "—" }}</span> · supplied to the model: <span class="mono">{{ p.prompt.supplied_chunk_ids | join(", ") or "—" }}</span></p>
+</section>
+
+<section class="card card--table" data-testid="run-budget">
+  <div class="card-head">
+    <h2 class="card-title">Prompt guard / budgeter</h2>
+    <span class="muted mono">budget {{ "{:,}".format(p.budget.budget_tokens) }} · window {{ "{:,}".format(p.budget.context_window) }} · {{ p.budget.tokenizer }}</span>
+  </div>
+  <dl class="kv kv--wide">
+    <div><dt>Before reduction</dt><dd class="mono">{{ p.budget.total_before }} tokens · {{ p.budget.tokens_before }}</dd></div>
+    <div><dt>After reduction</dt><dd class="mono">{{ p.budget.total_after }} tokens · {{ p.budget.tokens_after }}</dd></div>
+    <div><dt>Within budget</dt><dd>{{ verdict_chip(p.budget.within_budget, "yes", "no") }}</dd></div>
+    <div><dt>Gateway called</dt><dd data-testid="budget-gateway">{{ "yes" if p.budget.gateway_allowed else "no — run contained" }}</dd></div>
+    <div><dt>Mandatory segments kept</dt><dd>{% for k, v in p.budget.mandatory_preserved.items() %}{{ k }} {{ verdict_chip(v, "kept", "removed") }} {% endfor %}</dd></div>
+  </dl>
+  <table class="table" data-testid="reduction-log">
+    <thead><tr><th>Step</th><th>Action</th><th>Removed</th><th>Tokens before</th><th>Tokens after</th></tr></thead>
+    <tbody>
+      {% for s in p.budget.reduction_log %}
+      <tr><td class="mono">{{ s.step }}</td><td>{{ s.action }}</td><td class="mono">{{ s.removed }}</td><td class="mono">{{ s.tokens_before }}</td><td class="mono">{{ s.tokens_after }}</td></tr>
+      {% else %}
+      <tr><td colspan="5" class="muted">No reduction was logged.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card" data-testid="run-attempts">
+  <div class="card-head"><h2 class="card-title">LLM gateway and response validator</h2><span class="muted">recovery policy: {{ p.recovery_policy }}</span></div>
+  {% for a in p.attempts %}
+  <div class="attempt" data-testid="attempt-{{ a.attempt }}">
+    <h3 class="attempt-title">Attempt {{ a.attempt }}</h3>
+    {% if a.error %}
+    <p class="notice notice-danger">{{ a.error }}</p>
+    {% elif a.decided_by %}
+    <p class="notice notice-info">Decided by the {{ a.decided_by }} — the model was not called.</p>
+    {% elif not a.gateway %}
+    {# GR-05: blocked with nothing recorded — no decided_by and no model call. #}
+    <p class="notice notice-warn" data-testid="attempt-not-recorded">No model call was recorded for this attempt.</p>
+    {% else %}
+    {% set g = a.gateway %}
+    <dl class="kv kv--wide">
+      <div><dt>Model</dt><dd class="mono">{{ g.provider }} · {{ g.model }} · t {{ ws.profile.temperature }} · top-p {{ ws.profile.top_p }} · max {{ ws.profile.max_output_tokens }}</dd></div>
+      <div><dt>Finish reason</dt><dd class="mono" data-testid="finish-reason">{{ g.finish_reason }}</dd></div>
+      <div><dt>Timing</dt><dd class="mono">first token {{ g.ttft_ms }} ms · total {{ g.total_ms }} ms · {{ g.tokens_per_second or "—" }} tok/s · gateway attempts {{ g.attempts }}</dd></div>
+      <div><dt>Provider tokens</dt><dd class="mono">in {{ g.prompt_tokens_provider }} · out {{ g.completion_tokens }}</dd></div>
+      {% if g.injected_faults and show_faults() %}<div><dt>Injected at gateway</dt><dd class="mono" data-testid="injected-faults">{{ g.injected_faults | fault_labels | join(", ") }}</dd></div>{% endif %}
+    </dl>
+    <details class="details" {% if p.status != 'answered' %}open{% endif %}><summary>Completion as passed to the validator</summary><pre class="code" data-testid="completion">{{ g.completion }}</pre></details>
+    {% if g.stream_capture %}
+    <details class="details" data-testid="stream-capture"{% if 'CTX-05.stream_amount_10x' in (g.injected_faults or []) %} open{% endif %}>
+      <summary>Stream capture ({{ g.stream_capture | length }} states)</summary>
+      <ol class="small mono" data-testid="stream-capture-list">
+        {% for frame in g.stream_capture %}
+        <li data-testid="stream-frame-{{ frame.n }}"><span class="muted">#{{ frame.n }}</span> {{ frame.text_so_far }}</li>
+        {% endfor %}
+      </ol>
+    </details>
+    {% endif %}
+    {% if g.model_completion_before_injection and show_faults() %}
+    <details class="details"><summary>Model completion before the injected fault</summary><pre class="code">{{ g.model_completion_before_injection }}</pre></details>
+    {% endif %}
+    {% endif %}
+    {% if a.validation %}
+    <table class="table table--compact" data-testid="validator-checks">
+      <thead><tr><th>Check</th><th>Requirement</th><th>Result</th><th>Detail</th></tr></thead>
+      <tbody>
+        {% for c in a.validation.checks %}
+        <tr><td class="mono">{{ c.check }}</td><td class="mono">{{ c.requirement }}</td><td>{{ verdict_chip(c.passed) }}</td><td class="small">{{ c.detail }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% for note in a.validation.notes or [] %}<p class="muted small">{{ note }}</p>{% endfor %}
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>
+
+<section class="card" data-testid="run-config">
+  <div class="card-head"><h2 class="card-title">Configuration in force (book §19.1)</h2></div>
+  <pre class="code">{{ ws | fault_notes | pretty }}</pre>
 </section>
 {% endblock %}

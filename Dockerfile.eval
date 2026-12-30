@@ -1,0 +1,45 @@
+# syntax=docker/dockerfile:1
+# Evaluation runner: Python evaluation libraries plus Node.js (for promptfoo). Kept out
+# of the application image, which the A1 exam runs and which must stay small.
+# promptfoo needs Node.js 22.22 or newer; Debian's package is older, so Node comes from
+# the official image, pinned.
+FROM node:22.22.0-bookworm-slim AS node
+
+FROM python:3.12-slim
+
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+    && npm install -g --no-audit --no-fund promptfoo@0.124.1 \
+    && npm cache clean --force \
+    && groupadd -r ev && useradd -r -g ev -d /runner -s /sbin/nologin ev \
+    && mkdir -p /runner && chown ev:ev /runner
+
+WORKDIR /runner
+COPY evalrunner/requirements.txt /runner/requirements.txt
+RUN pip install --no-cache-dir -r /runner/requirements.txt
+COPY --chown=ev:ev evalrunner /runner/evalrunner
+
+USER ev
+
+# Everything stays local: no framework telemetry, no cloud upload.
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    DEEPEVAL_TELEMETRY_OPT_OUT=YES \
+    DEEPEVAL_GRPC_LOGGING=NO \
+    DEEPEVAL_DISABLE_DOTENV=1 \
+    RAGAS_DO_NOT_TRACK=true \
+    PROMPTFOO_DISABLE_TELEMETRY=1 \
+    PROMPTFOO_DISABLE_UPDATE=1 \
+    PROMPTFOO_DISABLE_SHARING=1 \
+    PROMPTFOO_DISABLE_SHARE_EMAIL_REQUEST=1 \
+    PROMPTFOO_DISABLE_REMOTE_GENERATION=1 \
+    PROMPTFOO_DISABLE_REDTEAM_REMOTE_GENERATION=1 \
+    PROMPTFOO_DISABLE_REDTEAM_MODERATION=1 \
+    DO_NOT_TRACK=1
+
+EXPOSE 8090
+HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health')"
+CMD ["uvicorn", "evalrunner.app:app", "--host", "0.0.0.0", "--port", "8090"]

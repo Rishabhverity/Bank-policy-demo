@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+
+{% block title %}Multi-agent run · BankPolicy Copilot{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url('/assistant') }}">Assistant</a><span aria-hidden="true">/</span><span class="breadcrumb-current">Multi-agent run</span></nav>
+<header class="page-head">
+  <h1 class="page-title">Multi-agent configuration</h1>
+  <p class="page-meta muted">Book §24. A supervisor delegates to retrieval, drafting, compliance and recovery AI agents. Every delegation, hand-off, merge or resolution, claim and stop decision is recorded so the failure signature can be read from the trace.</p>
+</header>
+{% include "_workspace_banner.html" %}
+{% if error %}<div class="notice notice-danger"><p class="notice-title">{{ error.message }}</p><p class="notice-body mono">{{ error.code }}</p></div>{% endif %}
+
+<section class="card" data-testid="multi-form">
+  <form method="post" action="{{ url('/assistant/multi') }}" data-busy="Running the agents…" data-busy-note="The agents are working. A multi-agent run takes 10 to 60 seconds depending on the pattern. There is no need to click again.">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label class="field-label" for="goal">Goal</label>
+    <textarea class="field textarea" id="goal" name="goal" rows="3" required data-testid="multi-goal">{{ goal }}</textarea>
+    <p class="field-label">Coordination pattern</p>
+    <div class="pack-grid">
+      {% for key, description in patterns.items() %}
+      <label class="pack-option{% if loop.first %} is-selected{% endif %}">
+        <input type="radio" name="pattern" value="{{ key }}"{% if loop.first %} checked{% endif %} data-testid="pattern-{{ key }}">
+        <span class="mono strong">{{ key }}</span>
+        <span class="small">{{ description }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    <div class="form-actions"><button class="btn btn-teal" type="submit" data-testid="multi-start">Run</button></div>
+    <p class="muted small">Parallel uses the "Parallel branch condition" override and debate the "Debate condition" override from your Lab workspace.</p>
+  </form>
+</section>
+{% endblock %}

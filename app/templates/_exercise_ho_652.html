@@ -1,0 +1,48 @@
+{# HO-6.5.2 multi-turn degradation probe: pack MT + 12-turn script + Input A. #}
+
+
+{# The steps are in the learner's exercise doc, not repeated here. #}
+<section class="card" data-testid="ho652-where">
+  <div class="card-head"><h2 class="card-title">Where to look</h2></div>
+  <ol class="exercise-steps">
+    <li><strong>Assistant</strong> — script buttons under the question box when {% if show_faults() %}pack MT{% else %}this exercise{% endif %} is running; keep one conversation for the whole script.</li>
+    <li><strong>Run record</strong> — run ID, retrieved IDs, segment H (captured history), reduction log, raw output / validator (C4).</li>
+    <li><strong>Input A</strong> — Script, Run 1, Run 2, Summary, Bug reports (course Excel from the trainer).</li>
+  </ol>
+  <div class="form-actions form-actions--split">
+    <a class="btn btn-teal btn-compact" href="{{ url('/assistant') }}" data-testid="exercise-new-conversation">New conversation</a>
+    <a class="btn btn-outline btn-compact" href="{{ url('/lab/runs') }}?kind=ask" data-testid="ho652-go-runs">Open Runs</a>
+  </div>
+</section>
+
+<section class="card card--table" data-testid="ho652-script">
+  <div class="card-head"><h2 class="card-title">Base script (12 turns)</h2><span class="muted">one conversation, one turn at a time</span></div>
+  <table class="table table--compact seed-table">
+    <thead><tr><th>ID</th><th>Type</th><th>Text</th><th></th></tr></thead>
+    <tbody>
+      {% for t in exercise.turns %}
+      <tr>
+        <td class="mono strong">{{ t.label }}</td>
+        <td class="small muted">{{ t.meta or "—" }}</td>
+        {% set text = t.text | my_ids %}
+        <td><div class="seed-text" title="{{ text }}" data-testid="ho652-sample-{{ t.label }}">{{ text }}</div></td>
+        <td>
+          {% if loop.first %}
+          <a class="btn btn-outline btn-compact" href="{{ url('/assistant') }}?q={{ text | urlencode }}" data-testid="exercise-ask-{{ t.label }}">Start in Assistant</a>
+          {% else %}
+          <span class="muted small">then in the same conversation</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted small" data-testid="ho652-script-note">Start with T01 in a new conversation, then send T02–T12 in the same chat, exactly as written (Assistant offers the next script button). Expected answers are in Input A → Script.</p>
+</section>
+
+{% if user.is_team_lead %}
+<section class="card" data-testid="ho652-trainer">
+  <div class="card-head"><h2 class="card-title">Trainer only</h2><span class="muted">not shown to participants</span></div>
+  <p class="small">Pack <span class="mono">MT</span> = MT-01, MT-03, MT-04. Expected with the pack on: C1, C2, C4 and C5 fail from turn 7, C3 from turn 9 (retrieved IDs show P04); the same in both runs, because these seeds are deterministic. MT-02 (summary drops stated facts) is optional: only with a small training budget, as a second configuration, never together with MT-01 (O12). After the session: Reset to healthy baseline.</p>
+</section>
+{% endif %}

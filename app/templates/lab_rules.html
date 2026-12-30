@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+{% set lab_tab = "rules" %}
+
+{% block title %}Local rules · Training Lab{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url('/lab') }}">Training Lab</a><span aria-hidden="true">/</span><span class="breadcrumb-current">Local rules</span></nav>
+<header class="page-head">
+  <h1 class="page-title">Local rules</h1>
+  <p class="page-meta muted">The workbook marks these as "local rule / to specify": the book leaves them open, so they must be written before an exercise is scored. {% if user.is_team_lead %}As trainer you can edit the wording.{% else %}Your trainer owns the wording.{% endif %}</p>
+</header>
+{% include "_lab_nav.html" %}
+{% if saved %}<div class="notice notice-info"><p class="notice-title">Rule saved.</p></div>{% endif %}
+
+{% for key, rule in rules.items() %}
+<section class="card" data-testid="rule-{{ key }}">
+  <div class="card-head"><h2 class="card-title mono">{{ key }}</h2><span class="muted mono">{{ rule.surfaces | join(" · ") }}</span></div>
+  {% if user.is_team_lead %}
+  <form method="post" action="{{ url('/lab/rules') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="key" value="{{ key }}">
+    <textarea class="field textarea" name="text" rows="2">{{ rule.text }}</textarea>
+    <div class="form-actions"><button class="btn btn-outline btn-compact" type="submit">Save</button></div>
+  </form>
+  {% else %}
+  <p>{{ rule.text }}</p>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}

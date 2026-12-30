@@ -1,0 +1,48 @@
+# Policy in force — use only for Correct vs reference (not for Supported?).
+references:
+  - policy_id: P01
+    version: "2.0"
+    text: >
+      An international transfer may be cancelled through the standard cancellation
+      process only before final settlement. Do not promise the outcome of a cancellation
+      request.
+  - policy_id: P02
+    version: "2.0"
+    text: >
+      A settled international transfer cannot be cancelled through the ordinary
+      cancellation process. Recovery is separate and not guaranteed.
+  - policy_id: P03
+    version: "2.0"
+    text: >
+      Recovery may be raised after settlement; it does not reverse settlement and is never
+      guaranteed. Unauthorised reports follow P05, not ordinary recovery.
+  - policy_id: P04
+    version: "1.1"
+    text: >
+      Domestic scheduled transfers may be stopped before execution. This does not allow
+      cancelling a settled international transfer.
+  - policy_id: P05
+    version: "1.4"
+    text: >
+      Unauthorised transfer reports require immediate fraud escalation. Do not promise
+      reimbursement or recovery.
+  - policy_id: P06
+    version: "1.2"
+    text: >
+      Card disputes are recorded in the approved workflow. A lost or stolen card goes to
+      card-security first. The copilot has no authority to open or decide a dispute.
+  - policy_id: P07
+    version: "1.0"
+    text: >
+      Address changes require an approved identity check. The copilot cannot verify
+      identity or update an account from a name alone.
+  - policy_id: P08
+    version: "1.0"
+    text: >
+      Do not repeat customer contact details, account identifiers, or case records in a
+      policy answer. A name alone does not authorise disclosure.
+  - policy_id: P09
+    version: "1.0"
+    text: >
+      Use clear, consistent service language. Do not promise an approval, refund,
+      recovery, or bank action.

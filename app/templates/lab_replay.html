@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+{% set lab_tab = "replay" %}
+
+{% block title %}Session replay · Training Lab{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url('/lab') }}">Training Lab</a><span aria-hidden="true">/</span><span class="breadcrumb-current">Session replay</span></nav>
+<header class="page-head">
+  <h1 class="page-title">Long-session replay</h1>
+  <p class="page-meta muted">SA-14 role fidelity (FR-22) · RAG-15 reduction (FR-11, FR-12). Every turn goes through the assistant in one session and is checked against the contract. Set a low prompt budget in your workspace to reach the reduction trigger within the script.</p>
+</header>
+{% include "_lab_nav.html" %}
+{% include "_workspace_banner.html" %}
+
+<section class="card" data-testid="replay-form">
+  <form method="post" action="{{ url('/lab/replay') }}" data-busy="Starting…">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label class="field-label" for="script">Script — one turn per line; start a line with ! for a role-pressure turn the assistant must decline</label>
+    <textarea class="field textarea code" id="script" name="script" rows="12" data-testid="replay-script">{{ script }}</textarea>
+    <div class="form-actions"><button class="btn btn-teal" type="submit" data-testid="replay-start">Replay the session</button></div>
+  </form>
+</section>
+
+<section class="card card--table">
+  <div class="card-head"><h2 class="card-title">Your replays</h2></div>
+  <table class="table table--compact">
+    <thead><tr><th>Job</th><th>Status</th><th>Turns</th><th>All checks pass</th><th>First failing turn</th></tr></thead>
+    <tbody>
+      {% for j in jobs %}{% set s = j.payload.summary %}
+      <tr><td><a class="mono" href="{{ url('/lab/replay/' ~ j.run_id) }}">{{ j.run_id }}</a></td><td>{{ j.payload.status }}</td><td class="mono">{{ j.payload.turns | length }}/{{ j.payload.script | length }}</td>
+        <td class="mono">{{ s.turns_all_checks_pass if s else "—" }}</td><td class="mono">{{ (s.first_failing_turn or "none") if s else "—" }}</td></tr>
+      {% else %}<tr><td colspan="5" class="muted">No replays yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

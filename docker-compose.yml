@@ -1,13 +1,13 @@
 services:
   db:
-    # pgvector image keeps Postgres 16 API; embeddings also work as float[] in-app.
     image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: bankpolicy
-      POSTGRES_PASSWORD: bankpolicy
+      POSTGRES_PASSWORD: ${BP_DB_PASSWORD:-bankpolicy}
       POSTGRES_DB: bankpolicy
     ports:
-      - "5433:5432"
+      # Loopback only: the database is never reachable from other machines.
+      - "127.0.0.1:5433:5432"
     volumes:
       - bp_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -19,32 +19,75 @@ services:
   app:
     build: .
     ports:
-      - "8080:8080"
+      # Behind the reverse proxy on a server, publish on loopback: BP_APP_BIND=127.0.0.1
+      - "${BP_APP_BIND:-0.0.0.0}:8080:8080"
     environment:
-      BP_DATABASE_URL: postgresql+psycopg://bankpolicy:bankpolicy@db:5432/bankpolicy
+      BP_DATABASE_URL: postgresql+psycopg://bankpolicy:${BP_DB_PASSWORD:-bankpolicy}@db:5432/bankpolicy
       BP_DB_SCHEMA: bankpolicy
-      BP_MODE: multi_agent
-      BP_FIXED_NOW: ""
+      BP_MODE: ${BP_MODE:-conventional}
+      BP_FIXED_NOW: ${BP_FIXED_NOW-2026-10-01T09:00:00+05:30}
       BP_TIMEZONE: Asia/Kolkata
-      BP_SECRET_KEY: dev-secret-change-me
+      # Fault switches, pack names and fault codes shown to participants: true while the
+      # course is built, false for a course (the trainer always sees them).
+      BP_SHOW_FAULTS: ${BP_SHOW_FAULTS:-true}
+      # Development defaults. On a server, set these in the environment or a .env next
+      # to this file; BP_ENVIRONMENT=production refuses to start with unsafe values.
+      BP_ENVIRONMENT: ${BP_ENVIRONMENT:-development}
+      BP_SECRET_KEY: ${BP_SECRET_KEY:-dev-secret-change-me}
+      BP_PASSWORDS: ${BP_PASSWORDS:-}
+      BP_CREDENTIALS_FILE: /app/exports/participant-credentials.csv
+      BP_USAGE_EXPORT_DIR: /app/exports/usage
+      # Billing: real prices for the model in use, and per-candidate quotas (0 = none).
+      BP_RATE_CARD: ${BP_RATE_CARD:-training-rate-card-v1}
+      BP_PRICE_IN_PER_1K: ${BP_PRICE_IN_PER_1K:-0.0005}
+      BP_PRICE_OUT_PER_1K: ${BP_PRICE_OUT_PER_1K:-0.0015}
+      BP_PRICE_EMBED_PER_1K: ${BP_PRICE_EMBED_PER_1K:-}
+      BP_BILLING_CURRENCY: ${BP_BILLING_CURRENCY:-USD}
+      BP_QUOTA_TOKENS_PER_DAY: ${BP_QUOTA_TOKENS_PER_DAY:-0}
+      BP_QUOTA_TOKENS_TOTAL: ${BP_QUOTA_TOKENS_TOTAL:-0}
       BP_AUTO_MIGRATE: "true"
       BP_STATE: S0
       BP_LOG_LEVEL: info
-      # Ollama on the Windows host (OpenAI-compatible /v1). Key may be any non-empty string.
-      BP_LLM_BASE_URL: http://host.docker.internal:11434/v1
-      BP_LLM_API_KEY: ollama
-      BP_CHAT_MODEL: llama3.2:latest
-      BP_EMBEDDING_MODEL: nomic-embed-text
-      BP_RAG_TOP_K: "5"
-      BP_RAG_LOCAL_QUERY_EMBED: "true"
-      BP_RAG_FAST_PATH: "false"
-      BP_CHAT_MAX_TOKENS: "350"
-      BP_CHAT_TIMEOUT_SEC: "120"
+      # Model gateway (OpenAI-compatible). Default: Ollama on the host machine.
+      # Its own variable name, so a host-side .env (localhost URL) cannot leak in.
+      BP_LLM_PROVIDER: ${BP_LLM_PROVIDER:-openai}
+      BP_LLM_BASE_URL: ${BP_DOCKER_LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      BP_LLM_API_KEY: ${BP_LLM_API_KEY:-ollama}
+      BP_LLM_MODEL: ${BP_LLM_MODEL:-qwen2.5:7b}
+      BP_EMBED_MODEL: ${BP_EMBED_MODEL:-mxbai-embed-large}
+      BP_DEFECTS: ${BP_DEFECTS:-}
+      # Evaluation frameworks: the eval-runner service below (start it with
+      # `docker compose --profile eval up -d`). The judge model defaults to BP_LLM_MODEL.
+      BP_JUDGE_MODEL: ${BP_JUDGE_MODEL:-}
+      BP_EVAL_RUNNER_URL: ${BP_EVAL_RUNNER_URL:-http://eval-runner:8090}
+      BP_EVAL_CALLBACK_BASE_URL: http://app:8080
+      BP_EVAL_RUNNER_SECRET: ${BP_EVAL_RUNNER_SECRET:-dev-eval-runner-secret-change-me}
+      BP_PUBLIC_BASE_URL: ${BP_PUBLIC_BASE_URL:-}
+    volumes:
+      # Credentials and daily billing exports survive image rebuilds.
+      - bp_exports:/app/exports
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
       db:
         condition: service_healthy
 
+  # Optional: Ragas / DeepEval / promptfoo. Not started unless the "eval" profile is on,
+  # so courses and exams that do not use the frameworks never run it. It reaches the
+  # model only through the app's metered judge endpoint.
+  eval-runner:
+    profiles: ["eval"]
+    build:
+      context: .
+      dockerfile: Dockerfile.eval
+    environment:
+      # Jobs must carry this secret and may only point at the app (security review H3).
+      BP_EVAL_RUNNER_SECRET: ${BP_EVAL_RUNNER_SECRET:-dev-eval-runner-secret-change-me}
+      BP_EVAL_APP_URL: http://app:8080
+    depends_on:
+      app:
+        condition: service_started
+
 volumes:
   bp_pgdata:
+  bp_exports:

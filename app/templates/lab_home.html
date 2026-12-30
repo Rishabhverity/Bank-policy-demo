@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+{% set lab_tab = "workspace" %}
+
+{% block title %}Training Lab · BankPolicy Copilot{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><span class="breadcrumb-current">Training Lab</span></nav>
+<header class="page-head">
+  <h1 class="page-title">Training Lab</h1>
+  <p class="page-meta muted">Run a healthy baseline, change one fixture or control, inspect the evidence, apply the written oracle, record the layer and run ids.</p>
+</header>
+{% include "_lab_nav.html" %}
+
+{% if saved %}<div class="notice notice-info" data-testid="workspace-saved"><p class="notice-title">{{ "Workspace reset to the healthy baseline." if saved == "reset" else ("Exercise " ~ (ctx.exercise.label if ctx.exercise else "") ~ " selected. It applies to the next question you ask." if saved == "exercise" else ("Agent fixtures reset: cases, checks and notifications on them were removed." if saved == "fixtures" else "Workspace saved. It applies to the next question you ask.")) }}</p></div>{% endif %}
+{% if error %}<div class="notice notice-danger" data-testid="workspace-error"><p class="notice-title">{{ error }}</p></div>{% endif %}
+
+{% if participants %}
+<section class="card filter-card">
+  <form class="filter-form" method="get" action="{{ url('/lab') }}">
+    <div class="filter-field">
+      <label class="field-label" for="participant">Trainer: configure the workspace of</label>
+      <select class="field select" id="participant" name="participant" data-testid="participant-select">
+        {% for p in participants %}
+        <option value="{{ p.user_id }}"{% if p.user_id == target.user_id %} selected{% endif %}>{{ p.display_name }} ({{ p.username }} · {{ p.role }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="btn btn-outline filter-submit" type="submit">Open</button>
+  </form>
+</section>
+{% endif %}
+
+{# Participants see a trimmed Lab: no agent fixtures, no corpus packs, and the B1 RAG
+   switches by code alone (Seeded Defects Note O7). The trainer sees everything. #}
+{% set trainer_view = user.is_team_lead %}
+{# BP_SHOW_FAULTS off: participants see the exercise boxes and the configuration overrides,
+   no fault switches or fault count; their Save keeps the fault switches the trainer set
+   (lab_save_workspace). #}
+{% set sf = show_faults() %}
+
+{% if fixtures and trainer_view %}
+<section class="card card--table" data-testid="fixtures-panel">
+  <div class="card-head"><h2 class="card-title">Agent fixtures of {{ target.display_name }}</h2><span class="muted">customer <span class="mono">{{ fixtures[0].customer_id }}</span> · used by the Single Agent exercises</span></div>
+  <table class="table table--compact">
+    <thead><tr><th>Transfer</th><th>Variant</th><th>Expected eligibility</th></tr></thead>
+    <tbody>{% for f in fixtures %}<tr><td class="mono">{{ f.transfer_id }}</td><td>{{ f.label }}</td><td class="small">{{ f.expected }}</td></tr>{% endfor %}</tbody>
+  </table>
+  <form method="post" action="{{ url('/lab/fixtures/reset') }}" class="form-actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="participant" value="{{ target.user_id }}">
+    <button class="btn btn-outline btn-compact" type="submit" data-testid="fixtures-reset">Reset these fixtures (remove cases, checks and notifications on them)</button>
+  </form>
+</section>
+{% endif %}
+
+<form method="post" action="{{ url('/lab/workspace') }}" data-testid="workspace-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="participant" value="{{ target.user_id }}">
+
+  <div class="form-actions form-actions--split form-actions--between">
+    <button class="btn btn-outline btn-compact" type="submit" name="action" value="reset" data-testid="workspace-reset">Reset to healthy baseline</button>
+    <button class="btn btn-teal btn-compact" type="submit" name="action" value="save" data-testid="workspace-save">Save workspace</button>
+  </div>
+
+  <section class="card">
+    <div class="card-head">
+      <h2 class="card-title">Workspace of {{ target.display_name }}</h2>
+      <span class="muted">{% if ctx.exercise %}exercise {{ ctx.exercise.label }}{% if sf %}{% if ctx.exercise_control %} (control){% elif ctx.exercise_changed %} (changed){% endif %}{% endif %}{% if sf %} · {% endif %}{% endif %}{% if sf %}{{ ctx.faults | length }} fault switch{{ "" if ctx.faults | length == 1 else "es" }} on · pack {{ ctx.corpus_id }}{% endif %}</span>
+    </div>
+    {% if env_faults and sf %}<p class="notice notice-warn small">Switched on for the whole environment (BP_DEFECTS): <span class="mono">{{ env_faults | fault_labels | join(", ") }}</span></p>{% endif %}
+
+    {# Exercise boxes. Clicking a box selects it (Save workspace applies it); the arrow
+       opens the exercise page without selecting anything. #}
+    <h3 class="section-title">Exercise</h3>
+    <div class="pack-grid exercise-grid" data-testid="exercise-grid">
+      <div class="exercise-box{% if not ctx.exercise_id %} is-active{% endif %}">
+        <label class="exercise-option">
+          <input type="radio" name="exercise" value=""{% if not ctx.exercise_id %} checked{% endif %} data-testid="exercise-none">
+          <span class="mono strong">live</span>
+          <span class="small">Live approved corpus</span>
+          {% if not ctx.exercise_id %}<span class="exercise-tag">Running</span>{% endif %}
+        </label>
+      </div>
+      {% for ex in exercises %}
+      {% set running = ctx.exercise_id == ex.exercise_id %}
+      <div class="exercise-box{% if running %} is-active{% endif %}">
+        <label class="exercise-option">
+          <input type="radio" name="exercise" value="{{ ex.exercise_id }}"{% if running %} checked{% endif %} data-testid="exercise-{{ ex.exercise_id }}">
+          <span class="mono strong">{{ ex.label }}</span>
+          <span class="small">{{ ex.title }}</span>
+          <span class="muted small">{{ ex.module }} · {{ ex.minutes }} min</span>
+          {% if running %}<span class="exercise-tag">Running{% if sf %}{% if ctx.exercise_control %} · control{% elif ctx.exercise_changed %} · changed{% endif %}{% endif %}</span>{% endif %}
+        </label>
+        <a class="exercise-open" href="{{ url('/lab/exercises/' ~ ex.exercise_id) }}" aria-label="Open exercise {{ ex.exercise_id }}" title="Open exercise" data-testid="exercise-open-{{ ex.exercise_id }}">→</a>
+      </div>
+      {% endfor %}
+    </div>
+
+    {# Fixture packs (corpus) are not part of the B1 RAG course: hidden for everyone, for
+       simplicity. The workspace keeps its corpus on Save. #}
+    <input type="hidden" name="corpus_id" value="{{ ctx.corpus_id }}">
+  </section>
+
+  {# Only the B1 RAG seeded-defect switches the exercises use (ING, RET, CTX, TR, GR, IH,
+     MT) are listed, for the trainer too: the older RAG-xx switches and the Single and Multi
+     Agent sheets are hidden for simplicity (a switch of theirs that is on stays on through
+     Save). Participants see a switch by surface alone, with no title, layer or effect
+     (Seeded Defects Note O7); the trainer also sees what it does. #}
+  {% set shown_prefixes = ("ING-", "RET-", "CTX-", "TR-", "GR-", "IH-", "MT-") %}
+  {% for sheet, items in fault_groups.items() %}
+  {% for f in items if not f.fault_id.startswith(shown_prefixes) and f.fault_id in ctx.faults %}<input type="hidden" name="faults" value="{{ f.fault_id }}">{% endfor %}
+  {% endfor %}
+  {% for sheet, items in fault_groups.items() if sheet == "RAG" and (trainer_view or sf) %}
+  <section class="card">
+    <div class="card-head"><h2 class="card-title">Fault switches — {{ "RAG (B1)" if sheet == "RAG" else sheet }}</h2><span class="muted">off by default{% if trainer_view %} · each changes one component{% endif %}</span></div>
+    <table class="table table--compact">
+      <thead><tr><th></th><th>Switch</th>{% if trainer_view %}<th>Layer</th><th>Effect</th>{% endif %}</tr></thead>
+      <tbody>
+        {% for f in items if f.fault_id.startswith(shown_prefixes) %}
+        <tr>
+          <td><input type="checkbox" name="faults" value="{{ f.fault_id }}" id="fault-{{ f.fault_id }}"{% if f.fault_id in ctx.faults %} checked{% endif %} data-testid="fault-{{ f.fault_id }}"></td>
+          {% if trainer_view %}
+          <td><label for="fault-{{ f.fault_id }}" class="mono strong">{{ f.fault_id }}</label><br><span class="small">{{ f.title }}</span></td>
+          <td class="mono small muted">{{ f.layer }}</td>
+          <td class="small">{{ f.effect }}</td>
+          {% else %}
+          <td><label for="fault-{{ f.fault_id }}" class="mono strong">{{ f.surface }}</label></td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endfor %}
+
+  <section class="card">
+    <div class="card-head"><h2 class="card-title">Configuration overrides</h2><span class="muted">empty means the environment default</span></div>
+    <div class="override-grid">
+      {% for name, spec in override_fields.items() %}
+      <div class="filter-field">
+        <label class="field-label" for="ov-{{ name }}">{{ spec.label }} <span class="muted small">default {{ base_profile[name] if base_profile[name] is not none else "current" }}</span></label>
+        {% if name == "prompt_version" %}
+        <select class="field select" id="ov-{{ name }}" name="{{ name }}" data-testid="override-{{ name }}">
+          <option value="">current</option>
+          {% for v in prompt_versions %}<option value="{{ v }}"{% if ctx.overrides.get(name) == v %} selected{% endif %}>{{ prompt_select_label(v) }}</option>{% endfor %}
+        </select>
+        {% elif spec.choices %}
+        <select class="field select" id="ov-{{ name }}" name="{{ name }}" data-testid="override-{{ name }}">
+          <option value="">default</option>
+          {% for c in spec.choices %}<option value="{{ c }}"{% if ctx.overrides.get(name) == c %} selected{% endif %}>{{ c }}</option>{% endfor %}
+        </select>
+        {% else %}
+        <input class="field" id="ov-{{ name }}" name="{{ name }}" value="{{ ctx.overrides.get(name, '') }}" data-testid="override-{{ name }}">
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+</form>
+{% endblock %}

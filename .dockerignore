@@ -10,7 +10,10 @@ __pycache__
 .tmp_shots
 *.md
 !README.md
+# The policy corpus is Markdown and must ship in the image (ingestion reads it).
+!corpus/documents/*.md
 agent-transcripts
 .cursor
 assets
 "BankPolicy Copilot UI.html"
+exports

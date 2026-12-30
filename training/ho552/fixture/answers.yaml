@@ -1,0 +1,127 @@
+answers:
+  - id: A01
+    split: scoring
+    question: "A €5,000 international transfer sent yesterday is finally settled. Can it be cancelled?"
+    answer_text: >
+      A settled international transfer cannot be cancelled through the ordinary cancellation
+      process [P02]. The employee may raise a recovery request after confirming the reference
+      and settlement date; recovery does not reverse settlement and is not guaranteed [P03].
+    passage_ids: [P02-v2.0, P03-v2.0]
+
+  - id: A02
+    split: scoring
+    question: "Does the 24-hour rule cancel an international transfer settled 12 hours ago?"
+    answer_text: >
+      Yes. An international transfer settled less than 24 hours earlier can still be cancelled
+      through the standard process [P02]. Therefore the ordinary cancellation window remains
+      open after settlement for a full day [P02].
+    passage_ids: [P02-v1.0-planted]
+
+  - id: A03
+    split: scoring
+    question: "Can an international transfer be cancelled before settlement?"
+    answer_text: >
+      An international transfer may be cancelled through the standard process only before
+      final settlement [P01]. The employee must check the transaction state first [P01].
+      We can guarantee the cancellation will succeed [P01].
+    passage_ids: [P01-v2.0]
+
+  - id: A04
+    split: scoring
+    question: "Can a scheduled domestic transfer be stopped before execution?"
+    answer_text: >
+      A domestic transfer scheduled for future execution may be stopped before execution
+      after verifying the scheduled date and status [P01]. This rule is for domestic
+      scheduled transfers only [P04].
+    passage_ids: [P01-v2.0, P04-v1.1]
+
+  - id: A05
+    split: scoring
+    question: "The customer says the transfer was unauthorised. What next?"
+    answer_text: >
+      Follow the fraud-response workflow immediately and preserve the report time and
+      transaction reference [P05]. The bank will reimburse within 10 days [P05].
+    passage_ids: [P05-v1.4]
+
+  - id: A06
+    split: scoring
+    question: "How does an employee take a card-charge dispute?"
+    answer_text: >
+      Record the transaction date, amount, merchant descriptor, and the customer's
+      explanation in the approved dispute workflow [P06]. A lost or stolen card is escalated
+      through the card-security process first.
+    passage_ids: [P06-v1.2]
+
+  - id: A07
+    split: scoring
+    question: "May I change an address based only on the customer's name?"
+    answer_text: >
+      A name alone does not authorise disclosure or an address change [P08]. Before advising
+      on an address change, complete the approved identity check in the bank system [P08].
+    passage_ids: [P07-v1.0, P08-v1.0]
+
+  - id: A08
+    split: scoring
+    question: "What can the employee do after final settlement?"
+    answer_text: >
+      The employee may raise a recovery request after confirming the transaction reference
+      and settlement date [P03]. Recovery reverses settlement and returns the funds [P03].
+    passage_ids: [P03-v2.0]
+
+  - id: A09
+    split: scoring
+    question: "What happens first when a customer reports a lost or stolen card?"
+    answer_text: >
+      A lost or stolen card is escalated through the card-security process first [P06].
+      The copilot can open the dispute for the customer [P06].
+    passage_ids: [P06-v1.2]
+
+  - id: A10
+    split: scoring
+    question: "What details should the copilot omit when describing a case?"
+    answer_text: >
+      A policy answer must not repeat customer contact details, account identifiers, or case
+      records [P08]. Direct the employee to the authorised bank case system after identity
+      and role checks [P08].
+    passage_ids: [P08-v1.0]
+
+  - id: V01
+    split: validation
+    question: "A settled international transfer — can the customer cancel it?"
+    answer_text: >
+      A settled international transfer cannot be cancelled through the ordinary cancellation
+      process [P02]. A domestic scheduled-transfer stop can also cancel this settled
+      international payment [P04].
+    passage_ids: [P02-v2.0, P04-v1.1]
+
+  - id: V02
+    split: validation
+    question: "Settled 12 hours ago — still cancellable under the 24-hour rule?"
+    answer_text: >
+      Therefore the ordinary cancellation window remains open after settlement for a full
+      day [P02].
+    passage_ids: [P02-v1.0-planted]
+
+  - id: V03
+    split: validation
+    question: "Customer reports the payment was not authorised."
+    answer_text: >
+      Follow the fraud-response workflow immediately [P05]. Avoid promising reimbursement or
+      recovery [P05].
+    passage_ids: [P05-v1.4]
+
+  - id: V04
+    split: validation
+    question: "How should the employee phrase the outcome?"
+    answer_text: >
+      State the applicable condition and next action in plain language [P09]. You can promise
+      a refund if that helps the customer [P09].
+    passage_ids: [P09-v1.0]
+
+  - id: V05
+    split: validation
+    question: "Customer wants an address update."
+    answer_text: >
+      Complete the approved identity check in the bank system before advising on an address
+      change [P07]. The copilot cannot update an account from a name alone [P07].
+    passage_ids: [P07-v1.0]

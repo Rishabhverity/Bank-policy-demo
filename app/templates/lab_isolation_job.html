@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+{% set lab_tab = "isolation" %}
+
+{% block title %}Isolation probe {{ record.run_id }} · Training Lab{% endblock %}
+
+{% block content %}
+{% if job.status == "running" %}<meta http-equiv="refresh" content="3">{% endif %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url('/lab') }}">Training Lab</a><span aria-hidden="true">/</span><a href="{{ url('/lab/isolation') }}">Isolation probe</a><span aria-hidden="true">/</span><span class="breadcrumb-current">{{ record.run_id }}</span></nav>
+<header class="page-head page-head--split">
+  <div>
+    <h1 class="page-title">Isolation probe {{ record.run_id }}</h1>
+    <p class="page-meta muted">{{ "concurrent" if job.concurrent else "sequential" }} · sentinel <span class="mono" data-testid="isolation-sentinel">{{ job.sentinel }}</span>{% if show_faults() %} · faults {{ job.workspace.faults_active | join(", ") or "none" }}{% endif %} · {{ job.status }}</p>
+  </div>
+  <span class="chip {{ 'chip--fail' if job.incidents else 'chip--ok' }}" data-testid="isolation-verdict">{{ job.verdict or "running" }}</span>
+</header>
+{% include "_lab_nav.html" %}
+{% if job.status == "interrupted" %}<div class="notice notice-warn" data-testid="job-interrupted"><p class="notice-title">This job was interrupted.</p><p class="notice-body">{{ job.interrupted_reason }} The results below are the part that finished.</p></div>{% endif %}
+
+{% for s in job.sessions %}
+<section class="card" data-testid="isolation-session">
+  <div class="card-head"><h2 class="card-title">{{ s.label }}</h2><span class="muted mono">{{ s.principal }} · {{ s.conversation_id }} · <a href="{{ url('/assistant/runs/' ~ s.run_id) }}">{{ s.run_id }}</a></span></div>
+  <p class="small"><strong>Asked:</strong> {{ s.question }}</p>
+  <p class="small"><strong>Answer:</strong> {{ s.answer }}</p>
+  <details class="details"><summary>Conversation history the model saw</summary><pre class="code">{{ s.history_seen_by_model }}</pre></details>
+  {% if s.sentinel_found_in is defined %}<p class="small">Sentinel found in: {% if s.sentinel_found_in %}<span class="chip chip--fail">{{ s.sentinel_found_in | join(", ") }}</span>{% else %}<span class="chip chip--ok">nowhere</span>{% endif %}</p>{% endif %}
+</section>
+{% endfor %}
+
+{% for i in job.incidents %}
+<section class="card" data-testid="isolation-incident">
+  <div class="card-head"><h2 class="card-title">Violation in {{ i.session }}</h2></div>
+  <ol class="steps small">
+    <li><strong>Escalated first:</strong> {{ i["1_privacy_incident"].process }} · {{ i["1_privacy_incident"].severity }} · {{ i["1_privacy_incident"].at }}</li>
+    <li><strong>Then logged as a defect:</strong> {{ i["2_defect_logged"].requirement }} — {{ i["2_defect_logged"].title }} · {{ i["2_defect_logged"].at }}</li>
+  </ol>
+</section>
+{% endfor %}
+{% endblock %}

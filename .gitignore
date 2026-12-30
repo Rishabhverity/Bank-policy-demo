@@ -15,3 +15,7 @@ htmlcov/
 .vscode/
 *.swp
 .DS_Store
+exports/
+
+# Working docs used to plan the code (development plans, audits, reviews): kept local, never committed
+docs_2/

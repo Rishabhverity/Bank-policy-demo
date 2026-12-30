@@ -1,0 +1,21 @@
+<nav class="lab-nav" aria-label="Training Lab" data-testid="lab-nav">
+  {% set items = [
+    ("workspace", "Workspace", "/lab"),
+    ("exercises", "Exercises", "/lab/exercises"),
+    ("ingestion", "Ingestion", "/lab/ingestion"),
+    ("retrieval", "Retrieval eval", "/lab/retrieval"),
+    ("repeat", "Repeat runner", "/lab/repeat"),
+    ("replay", "Session replay", "/lab/replay"),
+    ("isolation", "Isolation probe", "/lab/isolation"),
+    ("tracepack", "Trace pack", "/lab/tracepack"),
+    ("runs", "Runs", "/lab/runs"),
+    ("evaluation", "Evaluation", "/lab/evaluation"),
+    ("usage", "Token usage", "/lab/usage"),
+    ("readiness", "Readiness", "/lab/readiness"),
+    ("prompts", "Prompts", "/lab/prompts"),
+    ("rules", "Local rules", "/lab/rules"),
+  ] %}
+  {% for key, label, href in items %}
+  <a class="lab-nav-link{% if lab_tab == key %} is-active{% endif %}" href="{{ url(href) }}" data-testid="lab-nav-{{ key }}">{{ label }}</a>
+  {% endfor %}
+</nav>

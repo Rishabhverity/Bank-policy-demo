@@ -58,5 +58,33 @@
   </div>
 </footer>
 {% endblock %}
+<script>
+  // Slow forms (model calls take seconds; agent runs most of a minute) say they are
+  // working and ignore repeat clicks. Without this the page looks dead, people click
+  // again, and each click cancels the previous answer mid-load (and is billed).
+  // Mark a form with data-busy="Asking…" and optionally data-busy-note="…".
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    if (!form.matches || !form.matches("form[data-busy]")) return;
+    if (form.dataset.submitted === "1") { event.preventDefault(); return; }
+    form.dataset.submitted = "1";
+    form.setAttribute("aria-busy", "true");
+    var clicked = event.submitter;
+    // Disable after the submission has captured its data, so the clicked button's
+    // name and value (e.g. approve / decline) are still sent.
+    setTimeout(function () {
+      form.querySelectorAll("button[type=submit], input[type=submit]").forEach(function (b) { b.disabled = true; });
+      if (clicked) { clicked.textContent = form.dataset.busy; }
+    }, 0);
+    if (form.dataset.busyNote) {
+      var note = document.createElement("p");
+      note.className = "busy-note";
+      note.setAttribute("role", "status");
+      note.setAttribute("data-testid", "busy-note");
+      note.textContent = form.dataset.busyNote;
+      form.insertAdjacentElement("afterend", note);
+    }
+  });
+</script>
 </body>
 </html>

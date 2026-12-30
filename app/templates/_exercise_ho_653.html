@@ -1,0 +1,78 @@
+{# HO-6.5.3 Repeated-run baseline and acceptance criterion (Input A tabs: Pinned
+   configuration, Baseline set and rule, Runs, Results, Acceptance criterion).
+   Healthy baseline, no pack. The workbook stays the hand-in; this page runs and collects. #}
+{% from "_ho65_macros.html" import room_table, requirements with context %}
+{% set r = ho65_results %}
+
+{# The steps are in the learner's exercise doc, not repeated here. #}
+{% if ho65_unhealthy %}
+<div class="notice notice-warn" data-testid="ho65-unhealthy"><p class="notice-title">Your workspace is not on the healthy baseline{% if show_faults() %} (a fault switch or override is on){% endif %}. Select and run this exercise to reset it before you run.</p></div>
+{% endif %}
+{% with pinned = ho65_pinned, pinned_open = true %}{% include "_pinned_config.html" %}{% endwith %}
+
+<section class="card card--table" data-testid="ho653-set">
+  <div class="card-head"><h2 class="card-title">Baseline set and rule</h2><span class="muted">{{ ho65_set.version }} · given, do not change</span></div>
+  <table class="table table--compact">
+    <thead><tr><th>ID</th><th>Question (ask exactly this)</th><th>Key policy</th><th>Key point (part 3)</th></tr></thead>
+    <tbody>
+      {% for q in ho65_set.questions %}
+      <tr><td class="mono strong">{{ q.id }}</td><td>{{ q.question }}</td><td class="mono">{{ q.key_policy }}</td><td class="small">{{ q.key_point }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <h3 class="card-subtitle">{{ ho65_set.rule.version }}</h3>
+  <ol class="exercise-steps small" data-testid="ho653-rule">
+    {% for part in ho65_set.rule.parts %}<li><strong>{{ part.part[3:] }}.</strong> {{ part.text }}</li>{% endfor %}
+  </ol>
+  <p class="small"><strong>Pass:</strong> {{ ho65_set.rule.pass }}</p>
+</section>
+
+{% include "_ho65_runs.html" %}
+
+<section class="card card--table" data-testid="ho653-room">
+  <div class="card-head"><h2 class="card-title">Room Runs tab</h2><span class="muted">every pair's scored runs · first 5 per question count</span></div>
+  {{ room_table(ho65_room, false) }}
+  <p class="form-actions">
+    <a class="btn btn-outline btn-compact" href="{{ url('/lab/exercises/HO-6.5.3/ho65/runs.csv') }}" data-testid="ho653-runs-csv">Runs tab (CSV)</a>
+    <a class="btn btn-outline btn-compact" href="{{ url('/lab/exercises/HO-6.5.3/ho65/results.csv') }}" data-testid="ho653-results-csv">Results tab (CSV)</a>
+    <a class="btn btn-outline btn-compact" href="{{ url('/lab/exercises/HO-6.5.3/ho65/pinned.csv') }}" data-testid="ho653-pinned-csv">Pinned configuration tab (CSV)</a>
+  </p>
+</section>
+
+<section class="card" data-testid="ho653-results">
+  <div class="card-head"><h2 class="card-title">Room results</h2><span class="muted">Wilson 95% interval · same formulas as the workbook</span></div>
+  <dl class="kv kv--wide">
+    <div><dt>Runs recorded (n)</dt><dd class="mono" data-testid="ho653-n">{{ r.n }}</dd></div>
+    <div><dt>Passes</dt><dd class="mono" data-testid="ho653-passes">{{ r.passes }}</dd></div>
+    <div><dt>Pass rate</dt><dd class="mono" data-testid="ho653-rate">{{ pct(r.rate) }}</dd></div>
+    <div><dt>95% interval (Wilson)</dt><dd class="mono" data-testid="ho653-interval">{{ pct(r.lower) }} to {{ pct(r.upper) }}</dd></div>
+    <div><dt>Round pass rates (run 1 to 5)</dt><dd class="mono">{% for v in r.rounds %}{{ pct(v) }}{% if not loop.last %} · {% endif %}{% endfor %}</dd></div>
+    <div><dt>Spread between rounds</dt><dd class="mono">{% if r.spread %}{{ pct(r.spread[0]) }} to {{ pct(r.spread[1]) }}{% else %}—{% endif %}</dd></div>
+    <div><dt>Tolerance band (the 95% interval)</dt><dd class="mono" data-testid="ho653-band">{% if r.band %}{{ pct(r.band[0]) }} to {{ pct(r.band[1]) }}{% else %}—{% endif %}</dd></div>
+    <div><dt>Questions that never passed</dt><dd class="mono">{{ r.never_passed | length }}{% if r.never_passed %} ({{ r.never_passed | join(", ") }}){% endif %}</dd></div>
+    <div><dt>Questions that sometimes failed</dt><dd class="mono">{{ r.sometimes_failed | length }}{% if r.sometimes_failed %} ({{ r.sometimes_failed | join(", ") }}){% endif %}</dd></div>
+  </dl>
+  {% if r.questions_short %}<p class="muted small" data-testid="ho653-short">Fewer than 5 scored runs: {{ r.questions_short | join(", ") }}.</p>{% endif %}
+</section>
+
+
+{% if user.is_team_lead %}
+<section class="card" data-testid="ho65-trainer">
+  <div class="card-head"><h2 class="card-title">Trainer · assign and freeze</h2><span class="muted">all 10 questions need 5 runs</span></div>
+  {% include "_ho65_assign.html" %}
+  {% if ho65_freeze_mixed or r.n != 50 %}
+  <div class="notice notice-warn" data-testid="ho653-freeze-caveat">
+    {% if ho65_freeze_mixed %}<p class="notice-title">The counted runs mix configurations ({{ ho65_freeze_mixed | join(", ") }}). A baseline from them does not describe one configuration.</p>{% endif %}
+    {% if r.n != 50 %}<p class="notice-title">{{ r.n }} scored runs count now, not 50 (10 questions × 5). Freezing now gives a {{ "wider" if r.n < 50 else "different" }} band than the exercise expects.</p>{% endif %}
+  </div>
+  {% endif %}
+  <form method="post" action="{{ url('/lab/exercises/HO-6.5.3/ho65/freeze') }}" class="filter-form" data-testid="ho653-freeze-form" data-keep-scroll="ho65-trainer">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label class="small"><input type="checkbox" name="confirm" value="1"> Replace the frozen baseline if there is one</label>
+    <button class="btn btn-teal btn-compact" type="submit" data-testid="ho653-freeze">Freeze room baseline</button>
+    <span class="muted small">HO-6.5.4 reads only the frozen band, so later runs here cannot move it.</span>
+  </form>
+  {% include "_ho65_clear_room.html" %}
+</section>
+{% endif %}
+

@@ -1,0 +1,7 @@
+{# Trainer: empty this exercise's shared Room Runs table (scores only; runs and frozen values stay). #}
+<form method="post" action="{{ url('/lab/exercises/' ~ exercise.exercise_id ~ '/ho65/clear-room') }}" class="filter-form" data-testid="ho65-clear-room-form" data-keep-scroll="ho65-trainer">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label class="small"><input type="checkbox" name="confirm" value="1"> Remove every pair's scores from this room table</label>
+  <button class="btn btn-outline btn-compact" type="submit" data-testid="ho65-clear-room">Clear room table</button>
+  <span class="muted small">For example after a rehearsal. The runs stay in Runs, and a frozen baseline is kept.</span>
+</form>

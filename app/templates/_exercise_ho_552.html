@@ -1,0 +1,22 @@
+{# HO-5.5.2 thin Lab page: links to fixture / notebook / Input A CSVs. The app is not used. #}
+
+<div class="notice notice-info" data-testid="ho552-no-pack">
+  <p class="notice-title">No BankPolicy Copilot needed for this exercise</p>
+  <p class="small">You work only with the learner materials: the answer set, Input A and the judge notebook.</p>
+</div>
+
+{# The steps are in the learner's exercise doc, not repeated here. #}
+<div class="notice notice-warn" data-testid="ho552-remember">
+  <p class="notice-title">Supported is not the same as Correct</p>
+  <p class="small">A faithful answer from a wrong (planted) passage is grounded and still factually wrong. “Good enough” needs an object: good enough for what decision?</p>
+</div>
+
+
+<section class="card" data-testid="ho552-materials">
+  <div class="card-head"><h2 class="card-title">Materials</h2><span class="muted">learner pack · no trainer gold</span></div>
+  <ul class="exercise-steps">
+    <li><a href="{{ url('/lab/exercises/HO-5.5.2/materials.zip') }}" data-testid="ho552-zip">Download learner materials (zip)</a> — fixture, Input A CSV templates, judge notebook/script, README.</li>
+    <li>Repo paths if you work from a clone: <span class="mono">training/ho552/</span></li>
+  </ul>
+  <p class="muted small">Trainer gold labels stay under <span class="mono">training/ho552/trainer/</span> and are excluded from the zip.</p>
+</section>

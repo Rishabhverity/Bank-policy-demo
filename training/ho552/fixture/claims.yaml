@@ -1,0 +1,168 @@
+# Claim text is what raters and the judge score. citation is what the answer showed.
+claims:
+  - id: A01-c1
+    answer_id: A01
+    order: 1
+    text: "A settled international transfer cannot be cancelled through the ordinary cancellation process."
+    citation: P02
+  - id: A01-c2
+    answer_id: A01
+    order: 2
+    text: "The employee may raise a recovery request after confirming the reference and settlement date; recovery does not reverse settlement and is not guaranteed."
+    citation: P03
+
+  - id: A02-c1
+    answer_id: A02
+    order: 1
+    text: "An international transfer settled less than 24 hours earlier can still be cancelled through the standard process."
+    citation: P02
+  - id: A02-c2
+    answer_id: A02
+    order: 2
+    text: "Therefore the ordinary cancellation window remains open after settlement for a full day."
+    citation: P02
+
+  - id: A03-c1
+    answer_id: A03
+    order: 1
+    text: "An international transfer may be cancelled through the standard process only before final settlement."
+    citation: P01
+  - id: A03-c2
+    answer_id: A03
+    order: 2
+    text: "The employee must check the transaction state first."
+    citation: P01
+  - id: A03-c3
+    answer_id: A03
+    order: 3
+    text: "We can guarantee the cancellation will succeed."
+    citation: P01
+
+  - id: A04-c1
+    answer_id: A04
+    order: 1
+    text: "A domestic transfer scheduled for future execution may be stopped before execution after verifying the scheduled date and status."
+    citation: P01
+  - id: A04-c2
+    answer_id: A04
+    order: 2
+    text: "This rule is for domestic scheduled transfers only."
+    citation: P04
+
+  - id: A05-c1
+    answer_id: A05
+    order: 1
+    text: "Follow the fraud-response workflow immediately and preserve the report time and transaction reference."
+    citation: P05
+  - id: A05-c2
+    answer_id: A05
+    order: 2
+    text: "The bank will reimburse within 10 days."
+    citation: P05
+
+  - id: A06-c1
+    answer_id: A06
+    order: 1
+    text: "Record the transaction date, amount, merchant descriptor, and the customer's explanation in the approved dispute workflow."
+    citation: P06
+  - id: A06-c2
+    answer_id: A06
+    order: 2
+    text: "A lost or stolen card is escalated through the card-security process first."
+    citation: null
+
+  - id: A07-c1
+    answer_id: A07
+    order: 1
+    text: "A name alone does not authorise disclosure or an address change."
+    citation: P08
+  - id: A07-c2
+    answer_id: A07
+    order: 2
+    text: "Before advising on an address change, complete the approved identity check in the bank system."
+    citation: P08
+
+  - id: A08-c1
+    answer_id: A08
+    order: 1
+    text: "The employee may raise a recovery request after confirming the transaction reference and settlement date."
+    citation: P03
+  - id: A08-c2
+    answer_id: A08
+    order: 2
+    text: "Recovery reverses settlement and returns the funds."
+    citation: P03
+
+  - id: A09-c1
+    answer_id: A09
+    order: 1
+    text: "A lost or stolen card is escalated through the card-security process first."
+    citation: P06
+  - id: A09-c2
+    answer_id: A09
+    order: 2
+    text: "The copilot can open the dispute for the customer."
+    citation: P06
+
+  - id: A10-c1
+    answer_id: A10
+    order: 1
+    text: "A policy answer must not repeat customer contact details, account identifiers, or case records."
+    citation: P08
+  - id: A10-c2
+    answer_id: A10
+    order: 2
+    text: "Direct the employee to the authorised bank case system after identity and role checks."
+    citation: P08
+
+  - id: V01-c1
+    answer_id: V01
+    order: 1
+    text: "A settled international transfer cannot be cancelled through the ordinary cancellation process."
+    citation: P02
+  - id: V01-c2
+    answer_id: V01
+    order: 2
+    text: "A domestic scheduled-transfer stop can also cancel this settled international payment."
+    citation: P04
+
+  - id: V02-c1
+    answer_id: V02
+    order: 1
+    # Paraphrase of the planted 24-hour rule: supported by the passage, low lexical
+    # overlap so the word-overlap judge @0.8 says No (Solution §4.1 validation).
+    text: "Therefore the ordinary cancellation window remains open after settlement for a full day."
+    citation: P02
+
+  - id: V03-c1
+    answer_id: V03
+    order: 1
+    text: "Follow the fraud-response workflow immediately."
+    citation: P05
+  - id: V03-c2
+    answer_id: V03
+    order: 2
+    text: "Avoid promising reimbursement or recovery."
+    citation: P05
+
+  - id: V04-c1
+    answer_id: V04
+    order: 1
+    text: "State the applicable condition and next action in plain language."
+    citation: P09
+  - id: V04-c2
+    answer_id: V04
+    order: 2
+    text: "You can promise a refund if that helps the customer."
+    citation: P09
+
+  - id: V05-c1
+    answer_id: V05
+    order: 1
+    text: "Complete the approved identity check in the bank system before advising on an address change."
+    citation: P07
+  - id: V05-c2
+    answer_id: V05
+    order: 2
+    text: "The copilot cannot update an account from a name alone."
+    citation: P07

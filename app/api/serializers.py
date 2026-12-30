@@ -76,6 +76,7 @@ def transfer_payload(
         "settled_at": transfer.settled_at.isoformat() if transfer.settled_at else None,
         "cancelled_at": transfer.cancelled_at.isoformat() if transfer.cancelled_at else None,
         "cancel_reason": transfer.cancel_reason,
+        "cancellation_reference": transfer.cancellation_reference,
         "fraud_flag": transfer.fraud_flag,
         "created_at": transfer.created_at.isoformat() if transfer.created_at else None,
         "updated_at": transfer.updated_at.isoformat() if transfer.updated_at else None,

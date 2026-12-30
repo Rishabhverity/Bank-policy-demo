@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+{% set lab_tab = "exercises" %}
+
+{% block title %}Exercises · Training Lab{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url('/lab') }}">Training Lab</a><span aria-hidden="true">/</span><span class="breadcrumb-current">Exercises</span></nav>
+<header class="page-head">
+  <h1 class="page-title">Test-surface exercises</h1>
+  <p class="page-meta muted">From {{ source }}. Policy text and thresholds are illustrative training values; book requirements are authoritative.</p>
+</header>
+{% include "_lab_nav.html" %}
+
+<section class="card">
+  <p class="small">
+    Jump to:
+    {% for sheet, rows in sheets.items() %}
+    <strong>{{ sheet }}</strong>
+    {% for row in rows %}<a class="mono" href="#{{ row.surface_id }}">{{ row.surface_id }}</a>{{ " " }}{% endfor %}
+    {% if not loop.last %}·{% endif %}
+    {% endfor %}
+  </p>
+</section>
+
+{% for sheet, rows in sheets.items() %}
+<h2 class="section-title section-title--sheet">{{ sheet }}</h2>
+{% for row in rows %}
+{% set mapped = app_map.get(row.surface_id) %}
+<section class="card exercise-card" id="{{ row.surface_id }}" data-testid="exercise-{{ row.surface_id }}">
+  <div class="card-head">
+    <h3 class="card-title"><span class="mono">{{ row.surface_id }}</span> {{ row.title }}</h3>
+    <span class="muted small">{{ row.priority }} · {{ row.delivery }} · course {{ row.course_anchor }} · {{ row.book_reference }}</span>
+  </div>
+  {% if not mapped %}
+  <p class="notice notice-warn small" data-testid="exercise-pending">Not yet available in this build — delivered with the {{ sheet }} stage.</p>
+  {% endif %}
+  <dl class="kv kv--wide">
+    <div><dt>Exercise</dt><dd>{{ row.exercise }}</dd></div>
+    {% if show_faults() %}<div><dt>Controlled fault</dt><dd>{{ row.fault }}</dd></div>{% endif %}
+    <div><dt>Oracle</dt><dd>{{ row.oracle }}</dd></div>
+    <div><dt>Evidence</dt><dd>{{ row.evidence }}</dd></div>
+    {% if mapped %}
+    <div><dt>Where in the app</dt><dd>{% for label, href in mapped.where %}<a href="{{ url(href) }}">{{ label }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</dd></div>
+    {% endif %}
+    {% set fs = faults_by_surface.get(row.surface_id, []) %}
+    {% if fs and show_faults() %}<div><dt>Fault switches</dt><dd>{% for f in fs %}<span class="chip chip--fault mono">{{ f.fault_id }}</span> {% endfor %}</dd></div>{% endif %}
+    {% set ps = packs_by_surface.get(row.surface_id, []) %}
+    {% if ps and show_faults() %}<div><dt>Fixture packs</dt><dd>{% for p in ps %}<span class="chip mono">{{ p }}</span> {% endfor %}</dd></div>{% endif %}
+  </dl>
+  {% if mapped and mapped.steps %}
+  <ol class="steps">{% for step in mapped.steps %}<li>{{ step | my_ids }}</li>{% endfor %}</ol>
+  {% endif %}
+</section>
+{% endfor %}
+{% endfor %}
+{% endblock %}

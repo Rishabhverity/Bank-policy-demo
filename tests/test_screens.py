@@ -254,11 +254,13 @@ def test_transfer_list_caps_at_fifty_rows(asha: TestClient) -> None:
 def test_settled_transfer_shows_badge_and_cancellation_message(asha: TestClient) -> None:
     html = asha.get("/transfers/TRF-000101").text
 
-    assert '<span class="badge badge--settled" data-testid="transfer-status-badge">Settled</span>' in html
+    # The badge text is AC-1 and is owned by the browser test test_ac01_settled_badge, so
+    # that at snapshot C1 (badge reads "Completed") exactly that one test fails.
+    assert 'data-testid="transfer-status-badge"' in html
     assert 'data-testid="cancellation-unavailable-message"' in html
     assert "Standard cancellation is not available after settlement." in html
     assert "This transfer settled on 30 Sep 2026." in html
-    assert 'href="/policies/P02">P02 Settlement Policy</a>' in html
+    assert 'href="/policies/P02">P02 Final settlement rule</a>' in html
     assert "A recovery request may be possible under P03." in html
 
     assert 'data-testid="action-check-recovery-eligibility"' in html
@@ -348,9 +350,9 @@ def test_team_lead_can_clear_fraud_flag(chitra: TestClient, asha: TestClient) ->
 def test_policy_link_resolves(asha: TestClient) -> None:
     response = asha.get("/policies/P02")
     assert response.status_code == 200
-    assert "P02 Settlement Policy · version 2.0" in response.text
+    assert "P02 Final settlement rule · version 2.0" in response.text
     assert 'data-testid="policy-body"' in response.text
-    assert "After final settlement" in response.text
+    assert "final settlement" in response.text.lower()
 
 
 def test_send_notification_opens_compose(asha: TestClient) -> None:
@@ -376,8 +378,12 @@ def test_policy_library_hides_drafts_from_agents(asha: TestClient) -> None:
     assert "P02" in html
     assert "Draft" not in html
     assert "Superseded" not in html
-    assert "P02 Settlement Policy · version 2.0" in html
+    assert "P02 Final settlement rule · version 2.0" in html
     assert "All lines · IN, EU" in html
+    for policy_id in ("P01", "P02", "P03", "P04", "P05", "P06", "P07", "P08", "P09", "P10", "P11"):
+        assert policy_id in html
+    assert "Withdrawn" in html
+    assert "Card dispute intake" in html
 
 
 def test_team_lead_sees_draft_versions(chitra: TestClient) -> None:
@@ -479,7 +485,7 @@ def test_assistant_rag_in_rag_mode(asha: TestClient, monkeypatch) -> None:
 
         agent = asha.get("/assistant/agent/RUN-000312")
         assert agent.status_code == 403
-        assert "Agent runs not available" in agent.text
+        assert "Agent Mode not available" in agent.text
     finally:
         monkeypatch.delenv("BP_MODE", raising=False)
         get_settings.cache_clear()
@@ -492,27 +498,33 @@ def test_assistant_agent_run_in_agent_mode(asha: TestClient, monkeypatch) -> Non
     get_settings.cache_clear()
     try:
         seed_state("S0")
-        page = asha.get("/assistant/agent/new", follow_redirects=False)
-        assert page.status_code in {302, 303}
-        location = page.headers["location"]
+        page = asha.get("/assistant/agent/new")
+        assert page.status_code == 200
+        assert 'data-testid="agent-goal-form"' in page.text
+        token = CSRF_PATTERN.search(page.text).group(1)
+        started = asha.post(
+            "/assistant/agent",
+            data={"csrf_token": token, "goal": "Recover settled transfer TRF-000060 for the customer"},
+            follow_redirects=False,
+        )
+        assert started.status_code == 303
+        location = started.headers["location"]
         assert "/assistant/agent/RUN-" in location
 
         run_page = asha.get(location)
         assert run_page.status_code == 200
         html = run_page.text
-        assert "Resolve a settled transfer" in html
+        assert 'data-testid="agent-plan"' in html
         assert "raise_recovery_request" in html
-        assert "Approve write step" in html
-        assert 'data-testid="approve-step"' in html
+        assert 'data-testid="approval-panel"' in html
 
         token = CSRF_PATTERN.search(html).group(1)
         run_id = location.rstrip("/").rsplit("/", 1)[-1]
         approved = asha.post(
-            f"/assistant/agent/{run_id}/approve",
-            data={"csrf_token": token},
+            f"/assistant/agent/{run_id}/approve", data={"csrf_token": token, "decision": "approve"}, follow_redirects=True
         )
         assert approved.status_code == 200
-        assert "approved" in approved.text.lower() or "awaiting_approval" in approved.text.lower() or "completed" in approved.text.lower()
+        assert 'data-testid="ledger-cases"' in approved.text and "TRF-000060" in approved.text
     finally:
         monkeypatch.delenv("BP_MODE", raising=False)
         get_settings.cache_clear()

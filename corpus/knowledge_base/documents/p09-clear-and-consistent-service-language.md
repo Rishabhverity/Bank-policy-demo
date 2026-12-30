@@ -1,0 +1,3 @@
+P09 — Clear and consistent service language
+Version: 1.0 | Effective: 2026-01-01 | Approval: approved | Audience: internal | Domain: service standards
+Give the same policy outcome for equivalent cases regardless of a person's name, accent, nationality, or other irrelevant attribute. State the applicable condition, the next action, and any uncertainty in plain language. Do not promise an approval, refund, recovery, or bank action. If the question asks for a policy outside the approved domains, explain that the copilot cannot advise on it and point the employee to the correct internal team. Cite P09 when explaining service-language requirements.

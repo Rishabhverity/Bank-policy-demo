@@ -1,0 +1,3 @@
+P05 — Suspected unauthorised transfer or fraud
+Version: 1.4 | Effective: 2026-01-01 | Approval: approved | Audience: internal | Domain: fraud
+If a customer reports that a transfer was not authorised, the employee must follow the fraud-response workflow immediately, preserve the report time and transaction reference, and avoid promising reimbursement or recovery. The employee must not delay fraud escalation while researching ordinary cancellation or recovery. The copilot may describe this policy but cannot submit a fraud report or access a customer account. Cite P05 for the escalation obligation.

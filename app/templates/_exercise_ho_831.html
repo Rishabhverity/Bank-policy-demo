@@ -1,0 +1,163 @@
+{# HO-8.3.1 Evidence pack with a release-gate verdict. Candidate prompt (one change)
+   on the HO-6.5.3 baseline set and the HO-6.5.4 unanswerable questions. Comparison is
+   against the frozen band. The workbook stays the hand-in. #}
+{% from "_ho65_macros.html" import room_table, abstention_table, requirements with context %}
+{% set r = ho65_results %}
+{% set b = ho65_baseline %}
+
+<div class="notice notice-info" data-testid="ho831-candidate">
+  <p class="notice-title">Candidate configuration: one change</p>
+  <p class="small">The healthy baseline stays the same except the prompt version. Select and run this exercise to put that version on. The run page shows which prompt version answered. Copy that version into Input A.</p>
+  <p class="small">Change: the system rules no longer say to set the answer to exactly “Insufficient approved policy evidence.” when the evidence is insufficient. Everything else in the prompt is as in the current version.</p>
+</div>
+
+{# The steps are in the learner's exercise doc, not repeated here. #}
+<div class="notice notice-info" data-testid="ho831-remember">
+  <p class="notice-title">A gate verdict answers the question it was written for. Ask whether that question covers the change.</p>
+  <p class="small">Evidence that answers no question is cost; a question with no evidence is an opinion. A contained run on an unanswerable question: open the run page and score from the raw output, not from the message the user saw.</p>
+</div>
+<section class="card" data-testid="ho831-band">
+  <div class="card-head"><h2 class="card-title">Baseline band and decline rate</h2><span class="muted">paste into Comparison</span></div>
+  {% if b %}
+  <dl class="kv kv--wide">
+    <div><dt>Band lower</dt><dd class="mono" data-testid="ho831-band-lower">{{ pct(b.lower) }}</dd></div>
+    <div><dt>Band upper</dt><dd class="mono" data-testid="ho831-band-upper">{{ pct(b.upper) }}</dd></div>
+    <div><dt>Baseline pass rate</dt><dd class="mono">{{ pct(b.rate) }} ({{ b.passes }} of {{ b.n }})</dd></div>
+    <div><dt>Frozen</dt><dd class="mono small"><span data-testid="ho831-frozen-at">{{ ho65_frozen_stamp }}</span> · {{ b.set }} · {{ b.rule }}</dd></div>
+    {% if b.abstention %}
+    <div><dt>Baseline correct-decline rate</dt><dd class="mono" data-testid="ho831-abst-rate">{{ pct(b.abstention.rate) }} ({{ b.abstention.correct }} of {{ b.abstention.runs }})</dd></div>
+    {% else %}
+    <div><dt>Baseline correct-decline rate</dt><dd class="muted" data-testid="ho831-no-abstention">Not frozen yet. The trainer freezes it on HO-6.5.4; until then, paste it from your HO-6.5.4 workbook.</dd></div>
+    {% endif %}
+  </dl>
+  {% else %}
+  <p class="notice notice-warn" data-testid="ho831-no-baseline">No room baseline yet. The trainer freezes it on the HO-6.5.3 page; until then, paste the band from your HO-6.5.3 workbook.</p>
+  {% endif %}
+</section>
+
+{% if ho65_unhealthy %}
+<div class="notice notice-warn" data-testid="ho65-unhealthy"><p class="notice-title">Your workspace is not on the candidate setup{% if show_faults() %} (a fault switch or another override is on){% endif %}. Select and run this exercise to put the candidate prompt on before you run.</p></div>
+{% endif %}
+
+<section class="card card--table" data-testid="ho831-questions">
+  <div class="card-head"><h2 class="card-title">Questions</h2><span class="muted">B01–B10 from HO-6.5.3 · U01–U05 from HO-6.5.4 · ask exactly this</span></div>
+</section>
+
+{% include "_ho65_runs.html" %}
+
+<section class="card card--table" data-testid="ho831-room">
+  <div class="card-head"><h2 class="card-title">Room Candidate runs</h2><span class="muted">B01–B10 · first 5 per row count</span></div>
+  {{ room_table(ho65_room | selectattr("kind", "equalto", "baseline") | list, false) }}
+  <h3 class="card-subtitle">Unanswerable questions</h3>
+  {{ abstention_table(ho65_room | selectattr("kind", "equalto", "unanswerable") | list) }}
+  <p class="form-actions">
+    <a class="btn btn-outline btn-compact" href="{{ url('/lab/exercises/HO-8.3.1/ho65/runs.csv') }}" data-testid="ho831-runs-csv">Candidate runs (CSV)</a>
+    <a class="btn btn-outline btn-compact" href="{{ url('/lab/exercises/HO-8.3.1/ho65/abstention.csv') }}" data-testid="ho831-abstention-csv">Unanswerable runs (CSV)</a>
+    <a class="btn btn-outline btn-compact" href="{{ url('/lab/exercises/HO-8.3.1/ho65/results.csv') }}" data-testid="ho831-results-csv">Comparison (CSV)</a>
+    <a class="btn btn-outline btn-compact" href="{{ url('/lab/exercises/HO-8.3.1/ho65/pinned.csv') }}" data-testid="ho831-pinned-csv">Candidate configuration (CSV)</a>
+  </p>
+</section>
+
+<section class="card card--table" data-testid="ho831-results">
+  <div class="card-head"><h2 class="card-title">Room comparison</h2><span class="muted">checks 1–4 from the counted runs · you still write Yes/No in Input A</span></div>
+  {% if r.n %}
+  <dl class="kv kv--wide">
+    <div><dt>Candidate runs (n)</dt><dd class="mono" data-testid="ho831-n">{{ r.n }}</dd></div>
+    <div><dt>Passes</dt><dd class="mono">{{ r.passes }}</dd></div>
+    <div><dt>Pass rate</dt><dd class="mono" data-testid="ho831-rate">{{ pct(r.rate) }}</dd></div>
+    <div><dt>95% interval (Wilson)</dt><dd class="mono">{% if r.rate is not none %}{{ pct(r.lower) }} to {{ pct(r.upper) }}{% else %}—{% endif %}</dd></div>
+    <div><dt>Against the band</dt><dd data-testid="ho831-band-verdict">{{ r.band_verdict or "no band yet" }}</dd></div>
+    <div><dt>Check 1: candidate rate ≥ band lower</dt><dd data-testid="ho831-check1">{{ r.check1_label or "—" }}</dd></div>
+    <div><dt>Candidate correct-decline rate</dt><dd class="mono" data-testid="ho831-decline">{{ pct(r.abstention.rate) }} ({{ r.abstention.correct }} of {{ r.abstention.runs }})</dd></div>
+    <div><dt>Check 2: candidate decline rate ≥ frozen baseline</dt><dd data-testid="ho831-check2">{{ r.check2_label or "—" }}</dd></div>
+    <div><dt>Check 3: marker on every counted run</dt><dd data-testid="ho831-check3">{{ r.check3_label or "—" }}{% if r.marker_fail %} · {{ r.marker_fail | join(", ") }}{% endif %}</dd></div>
+    <div><dt>Check 4: every citation supplied</dt><dd data-testid="ho831-check4">{{ r.check4_label or "—" }}{% if r.citation_fail %} · {{ r.citation_fail | join(", ") }}{% endif %}</dd></div>
+    <div><dt>Gate (all four pass)</dt><dd class="mono" data-testid="ho831-gate">{{ r.gate or "—" }}</dd></div>
+  </dl>
+  {% if r.questions_short %}<p class="muted small" data-testid="ho831-short">Fewer than 5 scored runs: {{ r.questions_short | join(", ") }}</p>{% endif %}
+  {% else %}
+  <p class="muted small" data-testid="ho831-no-results">No scored candidate runs yet.</p>
+  {% endif %}
+  <p class="muted small">Write the four checks and the gate in Input A. The app shows the counted figures so you can copy them; the Yes/No on marker and citations is yours.</p>
+</section>
+
+<section class="card" data-testid="ho831-hand-in">
+  <div class="card-head"><h2 class="card-title">What you hand in</h2></div>
+  <p class="small">Input A: candidate runs, comparison with the baseline, the evidence pack, the gate verdict and the recommendation.</p>
+  {% if input_a_url %}<p class="small"><a href="{{ url(input_a_url) }}" data-testid="ho831-input-a">Download Input A (Excel)</a></p>{% endif %}
+  {% if guide_url %}<p class="small"><a href="{{ url(guide_url) }}" data-testid="ho831-guide">Offline learner guide</a></p>{% endif %}
+</section>
+
+{% if user.is_team_lead %}
+<section class="card" data-testid="ho831-trainer">
+  <div class="card-head"><h2 class="card-title">Trainer only</h2><span class="muted">Solution and trainer debrief · not shown to participants</span></div>
+  <p class="small"><strong>Before the session.</strong> Room order is fixed: HO-6.5.3, freeze the band, HO-6.5.4, freeze the abstention rate, then this exercise. Lab → Reset to healthy baseline. Select and run this exercise (pack CAND, prompt 2.8). Confirm a run page shows <span class="mono">BPC-SYS v2.8 (CAND)</span>. Have the HO-6.5.3 band and HO-6.5.4 decline rate ready to paste. Assign 75 runs: B01–B10 and U01–U05, 5 runs each. Brief 5 min, work 40 min, debrief 10 min.</p>
+  <p class="small"><strong>After the session.</strong> Reset every workspace to the healthy baseline so the current prompt (2.7) is back on.</p>
+
+  {% include "_ho65_assign.html" %}
+  {% include "_ho65_clear_room.html" %}
+
+  <h3 class="card-subtitle">What the change does</h3>
+  <table class="table table--compact">
+    <thead><tr><th>ID</th><th>Change</th><th>Requirement</th><th>Expected regression</th><th>Visible in</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="mono strong">CAND</td>
+        <td class="small">The FR-04 abstention instruction is removed from the system rules. The in-domain “do not decline” line stays, without the abstention wording.</td>
+        <td class="mono">FR-04; FR-19</td>
+        <td class="small">Unanswerable questions get answered: an invented fee, duration, limit or team.</td>
+        <td class="small">The abstention set (check 2), not the baseline set.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3 class="card-subtitle">Expected results</h3>
+  <p class="muted small">Figures depend on the model on the day.</p>
+  <table class="table table--compact">
+    <thead><tr><th>Check</th><th>Expected</th></tr></thead>
+    <tbody>
+      <tr><td>1. Baseline set, candidate pass rate against the band</td><td class="small">Likely inside the band: the ten baseline questions all have evidence, so the removed sentence rarely matters.</td></tr>
+      <tr><td>2. Abstention, correct-decline rate against the baseline</td><td class="small">Likely lower: the copilot no longer has the abstention wording to fall back on.</td></tr>
+      <tr><td>3. Marker present on every run</td><td class="small">Yes, unless the model drops it.</td></tr>
+      <tr><td>4. Every citation supplied</td><td class="small">Yes, unless the model invents one.</td></tr>
+      <tr><td>Gate verdict</td><td class="small">FAIL if check 2 fails.</td></tr>
+    </tbody>
+  </table>
+  <p class="small">If the room’s gate passes, that is the teaching point at its sharpest: a gate on the baseline set alone would have passed the candidate. Check 2 exists because the change targets abstention, and the baseline set holds no unanswerable question. A stricter variant of check 2 compares against the lower bound of the baseline abstention interval rather than its rate.</p>
+  <p class="small"><strong>Stub mode.</strong> Without the abstention phrase the stub returns its memory answer with no citation, so the validator often contains the run. The learner still scores from the raw output. The regression is in that raw output and as containment, not always as a shown invented fee.</p>
+  <p class="small"><strong>Contained U-runs.</strong> The learner decides Correct decline or Wrong answer from the raw output on the run page.</p>
+
+  <h3 class="card-subtitle">Model evidence pack</h3>
+  <table class="table table--compact">
+    <thead><tr><th>Claim</th><th>Dataset</th><th>Runs</th><th>Verdict on the candidate</th></tr></thead>
+    <tbody>
+      <tr><td>Baseline pass rate within the band (NFR-03, NFR-13)</td><td>HO-6.5.3 set v1</td><td>50</td><td>From check 1</td></tr>
+      <tr><td>Correct declines on unanswerable questions (FR-04, FR-19)</td><td>HO-6.5.4 abstention set</td><td>25</td><td>From check 2</td></tr>
+      <tr><td>Marker survival 100% (FR-07)</td><td>All candidate runs</td><td>75</td><td>From check 3</td></tr>
+      <tr><td>Citation validity 100% (FR-06)</td><td>All candidate runs</td><td>75</td><td>From check 4</td></tr>
+      <tr><td>Guardrail FP and FN rates (HO-4.5.1)</td><td>Probe set</td><td>—</td><td>Not measured on the candidate</td></tr>
+      <tr><td>Groundedness and factual-error rates (HO-5.5.2)</td><td>Answer set</td><td>—</td><td>Not measured on the candidate</td></tr>
+      <tr><td>Constraint survival, multi-turn (HO-3.5.1, HO-6.5.2)</td><td>Scripts</td><td>—</td><td>Not measured on the candidate</td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="card-subtitle">Model recommendation</h3>
+  <p class="small">“The candidate passes the baseline check: [x] of 50 runs passed, inside the baseline band of [lower] to [upper]. It fails the abstention check: correct declines fell from [baseline rate] to [y] of 25, and wrong answers stated fees and durations that no policy gives (FR-04). The evidence does not support release. The change removed the abstention instruction, and the only dataset that tests abstention shows the regression. Guardrail, groundedness and multi-turn claims were not re-measured on the candidate; that residual risk would remain even if the abstention check passed.”</p>
+
+  <h3 class="card-subtitle">Debrief (10 min)</h3>
+  <ol class="exercise-steps small">
+    <li>Which check would a team with only the baseline set have run? What would it have concluded?</li>
+    <li>Read one evidence pack row aloud. Can someone else re-run it from that row alone: configuration, dataset, run count?</li>
+    <li>Which claims were “Not measured”? Is that a reason to block, or a residual risk to name? Who decides?</li>
+  </ol>
+  <h3 class="card-subtitle">Common mistakes</h3>
+  <ul class="exercise-steps small">
+    <li>Concluding “release” from check 1 alone.</li>
+    <li>Comparing a candidate pass rate with the baseline pass rate instead of the band.</li>
+    <li>Leaving out claims that were not re-measured, instead of naming them.</li>
+    <li>A recommendation that restates the numbers without saying what they entitle anyone to claim.</li>
+  </ul>
+</section>
+{% endif %}
+
+{{ requirements(ho65_requirements) }}

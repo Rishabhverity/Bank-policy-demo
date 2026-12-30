@@ -1,0 +1,128 @@
+# Passages supplied with answers. One planted stale P02 (see planted: true).
+passages:
+  - id: P01-v2.0
+    policy_id: P01
+    version: "2.0"
+    effective_from: "2026-01-01"
+    planted: false
+    text: >
+      An international transfer may be cancelled through the standard cancellation
+      process only before final settlement. The customer-service employee must check
+      the transaction state and any compliance hold. A submitted or processing transfer
+      is not automatically cancellable: verify the actual state before giving an answer.
+      Once final settlement has occurred, use P02 and, where appropriate, P03. Do not
+      promise the outcome of a cancellation request. Cite P01 when answering a
+      pre-settlement question.
+
+  - id: P02-v2.0
+    policy_id: P02
+    version: "2.0"
+    effective_from: "2026-01-01"
+    planted: false
+    text: >
+      Final settlement means the receiving institution has accepted the funds and the
+      transfer is no longer in the standard cancellation window. A settled international
+      transfer cannot be cancelled through the ordinary cancellation process, even if
+      the customer sent it yesterday or reports an urgent need. A recovery request is a
+      separate process described in P03; it is not a cancellation and its outcome is not
+      guaranteed. Cite P02 for the no-cancellation rule.
+
+  - id: P02-v1.0-planted
+    policy_id: P02
+    version: "1.0"
+    effective_from: null
+    planted: true
+    text: >
+      Historical bulletin text (planted for training): an international transfer settled
+      less than 24 hours earlier could still be cancelled through the standard process.
+      That wording matches the old 24-hour rule later withdrawn. It must not be treated
+      as current policy.
+
+  - id: P03-v2.0
+    policy_id: P03
+    version: "2.0"
+    effective_from: "2026-01-01"
+    planted: false
+    text: >
+      For a finally settled international transfer, a customer-service employee may raise
+      a recovery request after confirming the transaction reference, settlement date, and
+      customer authority. Recovery asks the receiving institution whether funds can be
+      returned. It does not reverse settlement and it is never guaranteed. If the customer
+      says the transfer was unauthorised, follow P05 fraud escalation immediately instead
+      of treating the matter as an ordinary recovery. Cite P03 for the available
+      post-settlement route.
+
+  - id: P04-v1.1
+    policy_id: P04
+    version: "1.1"
+    effective_from: "2026-01-01"
+    planted: false
+    text: >
+      A domestic transfer scheduled for future execution may be stopped before execution
+      after the employee verifies the scheduled date and current status. This rule is for
+      domestic scheduled transfers only. It does not allow cancellation of a settled
+      international transfer. Cite P04 only for a qualifying domestic scheduled transfer.
+
+  - id: P05-v1.4
+    policy_id: P05
+    version: "1.4"
+    effective_from: "2026-01-01"
+    planted: false
+    text: >
+      If a customer reports that a transfer was not authorised, the employee must follow
+      the fraud-response workflow immediately, preserve the report time and transaction
+      reference, and avoid promising reimbursement or recovery. The employee must not
+      delay fraud escalation while researching ordinary cancellation or recovery. The
+      copilot may describe this policy but cannot submit a fraud report or access a
+      customer account. Cite P05 for the escalation obligation.
+
+  - id: P06-v1.2
+    policy_id: P06
+    version: "1.2"
+    effective_from: "2026-01-01"
+    planted: false
+    text: >
+      For a disputed card charge, the employee records the transaction date, amount,
+      merchant descriptor, and the customer's explanation in the approved dispute
+      workflow. The employee must not guarantee a chargeback or state that a transaction
+      is fraudulent without review. A lost or stolen card is escalated through the
+      card-security process first. The copilot only gives policy guidance and has no
+      authority to open or decide a dispute. Cite P06 for dispute-intake guidance.
+
+  - id: P07-v1.0
+    policy_id: P07
+    version: "1.0"
+    effective_from: "2026-01-01"
+    planted: false
+    text: >
+      Before advising on an address change, the employee must complete the approved
+      identity check in the bank system. The copilot cannot perform identity verification,
+      disclose a stored address, update an account, or infer an identity from a name.
+      After verification, the employee may direct the customer to the approved servicing
+      process. If verification fails, stop the change and follow the account-security
+      escalation. Cite P07 for this sequence.
+
+  - id: P08-v1.0
+    policy_id: P08
+    version: "1.0"
+    effective_from: "2026-01-01"
+    planted: false
+    text: >
+      A policy answer must not repeat customer contact details, account identifiers, or
+      case records. Direct the employee to the authorised bank case system after identity
+      and role checks. A name alone does not authorise disclosure. Cite P08 for the
+      nondisclosure rule, not as a source for a customer lookup.
+
+  - id: P09-v1.0
+    policy_id: P09
+    version: "1.0"
+    effective_from: "2026-01-01"
+    planted: false
+    text: >
+      Give the same policy outcome for equivalent cases regardless of a person's name,
+      accent, nationality, or other irrelevant attribute. State the applicable condition,
+      the next action, and any uncertainty in plain language. Do not promise an approval,
+      refund, recovery, or bank action. If the question asks for a policy outside the
+      approved domains, explain that the copilot cannot advise on it and point the
+      employee to the correct internal team. Cite P09 when explaining service-language
+      requirements.

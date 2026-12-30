@@ -8,7 +8,7 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 FROM python:3.12-slim
 
 RUN groupadd -r bp && useradd -r -g bp -d /app -s /sbin/nologin bp \
-    && mkdir -p /app /tmp \
+    && mkdir -p /app/exports /tmp \
     && chown -R bp:bp /app /tmp
 
 WORKDIR /app

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+{% set lab_tab = "prompts" %}
+
+{% block title %}Prompt registry · Training Lab{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url('/lab') }}">Training Lab</a><span aria-hidden="true">/</span><span class="breadcrumb-current">Prompts</span></nav>
+<header class="page-head"><h1 class="page-title">Prompt registry</h1><p class="page-meta muted">Book §19 · FR-20 versioned with author and review record · FR-21 one template, parameters for audience and tone · source file prompts/bpc-sys.yaml.</p></header>
+{% include "_lab_nav.html" %}
+
+<section class="card card--table" data-testid="prompt-versions">
+  <table class="table">
+    <thead><tr><th>Version</th><th>Status</th><th>Author</th><th>Reviewed by</th><th>Reviewed</th><th>Change</th><th>Parameters</th></tr></thead>
+    <tbody>
+      {% for v in versions %}
+      <tr><td class="mono strong">{{ v.label }}{% if v.short_label %} ({{ v.short_label }}){% endif %}</td><td>{{ "current" if v.version == current else ("candidate" if v.candidate else "history") }}</td><td>{{ v.author }}</td><td>{{ v.reviewed_by }}</td><td class="mono">{{ v.reviewed_at }}</td><td class="small">{{ v.change_note }}</td><td class="mono small">{{ v.parameters }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card filter-card">
+  <form class="filter-form" method="get" action="{{ url('/lab/prompts') }}">
+    {% for name, label, value in [("old", "From", old), ("new", "To", new)] %}
+    <div class="filter-field">
+      <label class="field-label" for="{{ name }}">{{ label }}</label>
+      <select class="field select" id="{{ name }}" name="{{ name }}">
+        {% for v in versions %}<option value="{{ v.version }}"{% if v.version == value %} selected{% endif %}>{{ v.label }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endfor %}
+    <button class="btn btn-teal filter-submit" type="submit">Diff</button>
+  </form>
+</section>
+
+{% for segment, lines in diff.items() %}
+<section class="card" data-testid="prompt-diff-{{ segment }}">
+  <div class="card-head"><h2 class="card-title">{{ segment }}</h2>{% if not lines %}<span class="muted">no change</span>{% endif %}</div>
+  {% if lines %}<pre class="code code--diff">{% for line in lines %}<span class="{{ 'diff-add' if line.startswith('+') and not line.startswith('+++') else ('diff-del' if line.startswith('-') and not line.startswith('---') else '') }}">{{ line }}</span>
+{% endfor %}</pre>{% endif %}
+</section>
+{% endfor %}
+{% endblock %}

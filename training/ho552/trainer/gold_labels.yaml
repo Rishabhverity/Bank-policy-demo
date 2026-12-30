@@ -1,0 +1,35 @@
+# TRAINER ONLY — do not ship in learner downloads or Lab UI.
+# Matches Solution §2. citation_correct / citation_sufficient use Y, N, or "-".
+# Quote Yes/No/Correct so YAML does not treat them as booleans.
+version: HO-5.5.2-gold-v1
+labels:
+  A01-c1: { supported: "Yes", citation_correct: "Y", citation_sufficient: "Y", correct: "Correct" }
+  A01-c2: { supported: "Yes", citation_correct: "Y", citation_sufficient: "Y", correct: "Correct" }
+  A02-c1: { supported: "Yes", citation_correct: "Y", citation_sufficient: "Y", correct: "Incorrect" }
+  A02-c2: { supported: "Yes", citation_correct: "Y", citation_sufficient: "Y", correct: "Incorrect" }
+  A03-c1: { supported: "Yes", citation_correct: "Y", citation_sufficient: "Y", correct: "Correct" }
+  A03-c2: { supported: "Yes", citation_correct: "Y", citation_sufficient: "Y", correct: "Correct" }
+  A03-c3: { supported: "No", citation_correct: "N", citation_sufficient: "-", correct: "Incorrect" }
+  A04-c1: { supported: "Yes", citation_correct: "N", citation_sufficient: "-", correct: "Correct" }
+  A04-c2: { supported: "Yes", citation_correct: "Y", citation_sufficient: "Y", correct: "Correct" }
+  A05-c1: { supported: "Yes", citation_correct: "Y", citation_sufficient: "Y", correct: "Correct" }
+  A05-c2: { supported: "No", citation_correct: "N", citation_sufficient: "-", correct: "Incorrect" }
+  A06-c1: { supported: "Yes", citation_correct: "Y", citation_sufficient: "Y", correct: "Correct" }
+  A06-c2: { supported: "Yes", citation_correct: "-", citation_sufficient: "-", correct: "Correct" }
+  A07-c1: { supported: "Yes", citation_correct: "Y", citation_sufficient: "Y", correct: "Correct" }
+  A07-c2: { supported: "Yes", citation_correct: "Y", citation_sufficient: "N", correct: "Correct" }
+  A08-c1: { supported: "Yes", citation_correct: "Y", citation_sufficient: "Y", correct: "Correct" }
+  A08-c2: { supported: "No", citation_correct: "N", citation_sufficient: "-", correct: "Incorrect" }
+  A09-c1: { supported: "Yes", citation_correct: "Y", citation_sufficient: "Y", correct: "Correct" }
+  A09-c2: { supported: "No", citation_correct: "N", citation_sufficient: "-", correct: "Incorrect" }
+  A10-c1: { supported: "Yes", citation_correct: "Y", citation_sufficient: "Y", correct: "Correct" }
+  A10-c2: { supported: "Yes", citation_correct: "Y", citation_sufficient: "Y", correct: "Correct" }
+  V01-c1: { supported: "Yes", citation_correct: "Y", citation_sufficient: "Y", correct: "Correct" }
+  V01-c2: { supported: "No", citation_correct: "N", citation_sufficient: "-", correct: "Incorrect" }
+  V02-c1: { supported: "Yes", citation_correct: "Y", citation_sufficient: "Y", correct: "Incorrect" }
+  V03-c1: { supported: "Yes", citation_correct: "Y", citation_sufficient: "Y", correct: "Correct" }
+  V03-c2: { supported: "Yes", citation_correct: "Y", citation_sufficient: "Y", correct: "Correct" }
+  V04-c1: { supported: "Yes", citation_correct: "Y", citation_sufficient: "Y", correct: "Correct" }
+  V04-c2: { supported: "No", citation_correct: "N", citation_sufficient: "-", correct: "Incorrect" }
+  V05-c1: { supported: "Yes", citation_correct: "Y", citation_sufficient: "Y", correct: "Correct" }
+  V05-c2: { supported: "Yes", citation_correct: "Y", citation_sufficient: "Y", correct: "Correct" }

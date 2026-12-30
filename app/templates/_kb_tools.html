@@ -1,0 +1,209 @@
+{# Knowledge base tools (Seeded Defects Note §7): document list (K1), chunk settings (K2),
+   chunk viewer (K4), retrieval test (K5) and downloads (K6). Shared by HO-1.2.1 and HO-5.5.1.
+   kb_cfg.tid prefixes the test IDs; kb_cfg.k is the default k; kb_cfg.full adds the
+   HO-5.5.1 parts: ? for a blank policy ID, the given queries and the Input A CSVs.
+   One chunk viewer: K4 fields on both pages, plus source document and audience on HO-5.5.1.
+   A learner screen: no switch names here (O7, O11). #}
+{% set t = kb_cfg.tid %}
+{% set full = kb_cfg.full %}
+{% set base = '/lab/exercises/' ~ exercise.exercise_id %}
+{% if kb_error %}<p class="notice notice-warn" data-testid="{{ t }}-error">{{ kb_error }}</p>{% endif %}
+{% if kb_built is not none %}<p class="notice notice-ok" data-testid="{{ t }}-built">Index built: {{ kb_built }} chunks.</p>{% endif %}
+
+<section class="card card--table" data-testid="{{ t }}-documents">
+  <div class="card-head">
+    <h2 class="card-title">Document list</h2>
+    <span class="muted">chunk counts from your private index{% if not full %} · <a href="{{ url('/lab/knowledge-base') }}">browse full policy text</a>{% endif %}</span>
+    {% if full %}<a class="btn btn-outline btn-compact" href="{{ url(base ~ '/manifest.csv') }}" data-testid="{{ t }}-manifest-csv">Download manifest (CSV)</a>{% endif %}
+  </div>
+  <table class="table table--compact">
+    <thead><tr><th>Policy</th><th>Title</th><th>Version</th><th>Effective</th><th>Approval</th><th>Audience</th><th>Chunks</th><th>Note</th></tr></thead>
+    <tbody>
+      {% for d in kb_documents %}
+      <tr data-testid="{{ t }}-doc-{{ d.policy_id }}">
+        <td class="mono"><a href="{{ url('/lab/knowledge-base') }}?policy={{ d.policy_id }}">{{ d.policy_id }}</a></td>
+        <td>{{ d.title }}</td>
+        <td class="mono">{{ d.version }}</td>
+        <td class="mono small">{{ d.effective_from or "—" }}{% if d.effective_to %} → {{ d.effective_to }}{% endif %}</td>
+        <td>{{ d.approval_status }}</td>
+        <td>{{ d.audience }}</td>
+        <td class="mono" data-testid="{{ t }}-doc-chunks-{{ d.policy_id }}">{{ d.chunks }}</td>
+        <td class="small muted">{% if d.note %}{{ d.note }}{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card" data-testid="{{ t }}-settings">
+  <div class="card-head"><h2 class="card-title">Chunk settings</h2></div>
+  <form method="post" action="{{ url(base ~ '/build') }}" class="filter-form" data-keep-scroll="{{ t }}-settings">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="filter-field">
+      <label class="field-label" for="{{ t }}-preset">Preset</label>
+      {% if full %}
+      <select class="field select" id="{{ t }}-preset" name="preset" data-testid="{{ t }}-preset" required>
+        <option value="A"{% if kb_preset == "A" %} selected{% endif %}>A · {{ kb_presets.A.chunk_size }} words, overlap {{ kb_presets.A.overlap }}</option>
+        <option value="B"{% if kb_preset == "B" %} selected{% endif %}>B · {{ kb_presets.B.chunk_size }} words, overlap {{ kb_presets.B.overlap }}</option>
+      </select>
+      {% else %}
+      {# N-01: preset A or B fills the two fields and locks them; Custom unlocks them.
+         The build uses what the fields show. #}
+      <select class="field select" id="{{ t }}-preset" name="preset" data-testid="{{ t }}-preset" required onchange="var o=this.options[this.selectedIndex],f=this.form,p=o.value!=='CUSTOM';if(p){f.chunk_size.value=o.dataset.size;f.overlap.value=o.dataset.overlap;}f.chunk_size.readOnly=p;f.overlap.readOnly=p;">
+        {% for key in ("A", "B") %}<option value="{{ key }}" data-size="{{ kb_presets[key].chunk_size }}" data-overlap="{{ kb_presets[key].overlap }}"{% if kb_preset == key %} selected{% endif %}>{{ key }} · {{ kb_presets[key].chunk_size }} words, overlap {{ kb_presets[key].overlap }}</option>{% endfor %}
+        <option value="CUSTOM"{% if kb_preset == "CUSTOM" %} selected{% endif %}>Custom</option>
+      </select>
+      {% endif %}
+    </div>
+    {% if not full %}
+    {# D-01: chunk size and overlap in words (Exercise Step 2); editable only with Custom. #}
+    {% set locked = kb_preset != "CUSTOM" %}
+    <div class="filter-field">
+      <label class="field-label" for="{{ t }}-chunk-size">Chunk size (words)</label>
+      <input class="field" type="number" id="{{ t }}-chunk-size" name="chunk_size" min="1" step="1" value="{{ kb_custom_size }}"{% if locked %} readonly{% endif %} data-testid="{{ t }}-chunk-size">
+    </div>
+    <div class="filter-field">
+      <label class="field-label" for="{{ t }}-overlap">Overlap (words)</label>
+      <input class="field" type="number" id="{{ t }}-overlap" name="overlap" min="0" step="1" value="{{ kb_custom_overlap }}"{% if locked %} readonly{% endif %} data-testid="{{ t }}-overlap">
+    </div>
+    {% endif %}
+    <button class="btn btn-teal filter-submit" type="submit" data-testid="{{ t }}-build">Build my index</button>
+  </form>
+  {% if kb_index %}
+  <p class="muted small mono" data-testid="{{ t }}-index-meta">Last build {{ kb_index.built_at }} · size {{ kb_index.chunk_size }} · overlap {{ kb_index.overlap }} · {{ kb_index.chunk_count }} chunks · score {{ kb_index.settings.get('score_type', 'bm25') }} · embed {{ kb_index.settings.get('embedding_model', 'none') }}</p>
+  {% if full and kb_not_b %}<p class="notice notice-warn small" data-testid="{{ t }}-not-b">Your index was not built with preset B. Download anything you need, then build again with B.</p>{% endif %}
+  {% else %}
+  <p class="muted small">No index yet. Choose {% if full %}B{% else %}A, B or Custom{% endif %} and build.</p>
+  {% endif %}
+</section>
+
+<section class="card card--table" data-testid="{{ t }}-chunks">
+  <div class="card-head"><h2 class="card-title">Chunk viewer</h2>
+    <form method="get" action="{{ url(base) }}" class="filter-form" style="margin:0" data-keep-scroll="{{ t }}-chunks">
+      <select class="field select" name="policy" data-testid="{{ t }}-policy-filter" onchange="this.form.requestSubmit()">
+        <option value="">All policies</option>
+        {% for d in kb_documents %}<option value="{{ d.policy_id }}"{% if kb_policy_filter == d.policy_id %} selected{% endif %}>{{ d.policy_id }}</option>{% endfor %}
+      </select>
+    </form>
+    {% if kb_chunks %}<a class="btn btn-outline btn-compact" href="{{ url('/lab/knowledge-base/chunks.csv') }}" data-testid="{{ t }}-chunks-csv">Download chunks (CSV)</a>{% endif %}
+  </div>
+  {% if kb_chunks %}
+  {# Note §7 K4 on both pages; HO-5.5.1 adds source_document and audience for the FR-14
+     metadata check (Exercise, "Metadata"; ING-02). An empty field is an empty cell. #}
+  <div class="kb-table-scroll">
+  <table class="table table--compact kb-meta-table">
+    <thead><tr><th>Chunk</th><th>Policy</th>{% if full %}<th>Source document</th>{% endif %}<th>Position</th><th>Words</th><th>Approval</th><th>Effective from</th><th>Effective to</th>{% if full %}<th>Audience</th>{% endif %}<th>Text</th></tr></thead>
+    <tbody>
+      {% for c in kb_chunks %}
+      <tr data-testid="{{ t }}-chunk-{{ c.chunk_id }}">
+        <td class="mono">{{ c.chunk_id }}</td>
+        <td class="mono" data-testid="{{ t }}-chunk-policy-{{ c.chunk_id }}">{{ c.policy_id }}</td>
+        {% if full %}<td class="mono small" data-testid="{{ t }}-chunk-source-{{ c.chunk_id }}">{{ c.source_document }}</td>{% endif %}
+        <td class="mono">{{ c.position }} of {{ c.position_of }}</td>
+        <td class="mono">{{ c.word_count }}</td>
+        <td>{{ c.approval_status }}</td>
+        <td class="mono small" data-testid="{{ t }}-chunk-from-{{ c.chunk_id }}">{{ c.effective_from }}</td>
+        <td class="mono small" data-testid="{{ t }}-chunk-to-{{ c.chunk_id }}">{{ c.effective_to }}</td>
+        {% if full %}<td data-testid="{{ t }}-chunk-audience-{{ c.chunk_id }}">{{ c.audience }}</td>{% endif %}
+        <td class="small">{{ c.body }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">No chunks to show. Build an index first{% if kb_policy_filter %} (or clear the policy filter){% endif %}.</p>
+  {% endif %}
+</section>
+
+<section class="card card--table" data-testid="exercise-questions">
+  {% if full %}
+  <div class="card-head"><h2 class="card-title">Given queries R01–R14</h2><span class="muted">judge relevance in Input A before you run · set {{ kb_set_version }}</span></div>
+  <table class="table table--compact seed-table">
+    <thead><tr><th>ID</th><th>Slice</th><th>Query (exact text)</th><th></th></tr></thead>
+    <tbody>
+      {% for q in kb_given %}
+      <tr data-testid="{{ t }}-given-{{ q.id }}">
+        <td class="mono strong">{{ q.id }}</td>
+        <td class="small">{{ q.slice }}</td>
+        <td><div class="seed-text" title="{{ q.query }}">{{ q.query }}</div></td>
+        <td>
+          <form method="post" action="{{ url(base ~ '/retrieve') }}" data-keep-scroll="{{ t }}-retrieve" style="display:inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            {% if kb_policy_filter %}<input type="hidden" name="policy" value="{{ kb_policy_filter }}">{% endif %}
+            <input type="hidden" name="question" value="{{ q.query }}">
+            <input type="hidden" name="k" value="{{ kb_cfg.k }}">
+            <button class="btn btn-outline btn-compact" type="submit" data-testid="{{ t }}-run-{{ q.id }}">Run (k={{ kb_cfg.k }})</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="card-head"><h2 class="card-title">Questions</h2><span class="muted">write the policy you expect before you run</span></div>
+  <table class="table table--compact">
+    <tbody>
+      {% for label, text in kb_questions %}
+      <tr><td class="mono strong">{{ label }}</td><td>{{ text }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+
+<section class="card" data-testid="{{ t }}-retrieve">
+  <div class="card-head"><h2 class="card-title">Retrieval test</h2><span class="muted">No model call · BM25</span></div>
+  {% if not full %}
+  <div class="form-actions" style="margin-bottom:12px">
+    {% for label, text in kb_questions %}
+    <form method="post" action="{{ url(base ~ '/retrieve') }}" data-keep-scroll="{{ t }}-retrieve" style="display:inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% if kb_policy_filter %}<input type="hidden" name="policy" value="{{ kb_policy_filter }}">{% endif %}
+      <input type="hidden" name="question" value="{{ text }}">
+      <input type="hidden" name="k" value="{{ kb_cfg.k }}">
+      <button class="btn btn-outline btn-compact" type="submit" data-testid="{{ t }}-run-{{ label }}">Run {{ label }} (k={{ kb_cfg.k }})</button>
+    </form>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <form method="post" action="{{ url(base ~ '/retrieve') }}" data-keep-scroll="{{ t }}-retrieve" class="filter-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if kb_policy_filter %}<input type="hidden" name="policy" value="{{ kb_policy_filter }}">{% endif %}
+    <div class="filter-field" style="flex:2">
+      <label class="field-label" for="{{ t }}-question">Question</label>
+      <input class="field" type="text" id="{{ t }}-question" name="question" value="{{ kb_retrieval.question if kb_retrieval else '' }}" placeholder="{{ kb_questions[0][1] if kb_questions else '' }}" data-testid="{{ t }}-question">
+    </div>
+    <div class="filter-field">
+      <label class="field-label" for="{{ t }}-k">k</label>
+      <input class="field" type="number" id="{{ t }}-k" name="k" min="1" max="8" value="{{ kb_retrieval.k if kb_retrieval else kb_cfg.k }}" data-testid="{{ t }}-k">
+    </div>
+    <button class="btn btn-teal filter-submit" type="submit" data-testid="{{ t }}-retrieve-submit">Retrieve</button>
+  </form>
+  {% if kb_retrieval %}
+  <p class="muted small mono" data-testid="{{ t }}-retrieve-meta">{% if full and kb_retrieval_id %}{{ kb_retrieval_id }} · {% endif %}score {{ kb_retrieval.score_type }} · embed {{ kb_retrieval.embedding_model }} · k {{ kb_retrieval.k }} · {{ kb_retrieval.measured_at }}</p>
+  {# Download before rebuilding: the next build replaces this index (Exercise Step 3). #}
+  <p class="form-actions">
+    {% if full %}<a class="btn btn-outline btn-compact" href="{{ url(base ~ '/retrieval.csv') }}?question={{ kb_retrieval.question | urlencode }}&amp;k={{ kb_retrieval.k }}" data-testid="{{ t }}-inputa-csv">Download for Input A (CSV)</a>{% endif %}
+    <a class="btn btn-outline btn-compact" href="{{ url('/lab/knowledge-base/retrieval.csv') }}?question={{ kb_retrieval.question | urlencode }}&amp;k={{ kb_retrieval.k }}" data-testid="{{ t }}-retrieval-csv">{% if full %}Download full results (CSV){% else %}Download these results (CSV){% endif %}</a>
+    <span class="muted small">Download before you rebuild: the next build replaces your index.</span>
+  </p>
+  <table class="table table--compact">
+    <thead><tr><th>Rank</th><th>Chunk</th><th>Policy</th><th>Score</th><th>Approval</th><th>Text</th></tr></thead>
+    <tbody>
+      {% for r in kb_retrieval.results %}
+      <tr data-testid="{{ t }}-hit-{{ r.rank }}">
+        <td class="mono">{{ r.rank }}</td>
+        <td class="mono">{{ r.chunk_id }}</td>
+        <td class="mono" data-testid="{{ t }}-hit-policy-{{ r.rank }}">{% if full %}{{ kb_display_id(r.policy_id) }}{% else %}{{ r.policy_id }}{% endif %}</td>
+        <td class="mono">{{ r.score }}</td>
+        <td>{{ r.approval_status }}</td>
+        <td class="small">{{ r.text }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="muted">No matching chunks.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>

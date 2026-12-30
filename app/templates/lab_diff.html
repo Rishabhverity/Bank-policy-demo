@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+{% set lab_tab = "ingestion" %}
+
+{% block title %}Ingestion diff · Training Lab{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url('/lab') }}">Training Lab</a><span aria-hidden="true">/</span><a href="{{ url('/lab/ingestion') }}">Ingestion</a><span aria-hidden="true">/</span><span class="breadcrumb-current">Diff</span></nav>
+<header class="page-head">
+  <h1 class="page-title">Re-ingestion diff</h1>
+  <p class="page-meta muted">RAG-04 · compare the index before and after a document update. Repeat the structural, metadata and manifest checks on the new revision.</p>
+</header>
+{% include "_lab_nav.html" %}
+
+<section class="card filter-card">
+  <form class="filter-form" method="get" action="{{ url('/lab/ingestion/diff') }}">
+    {% for name, label, value in [("old", "Before", result.old), ("new", "After", result.new)] %}
+    <div class="filter-field">
+      <label class="field-label" for="{{ name }}">{{ label }}</label>
+      <select class="field select" id="{{ name }}" name="{{ name }}" data-testid="diff-{{ name }}">
+        {% for pack in packs %}<option value="{{ pack.id }}"{% if pack.id == value %} selected{% endif %}>{{ pack.id }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endfor %}
+    <button class="btn btn-teal filter-submit" type="submit">Compare</button>
+  </form>
+</section>
+
+<section class="card" data-testid="diff-summary">
+  <div class="card-head"><h2 class="card-title">{{ result.old }} (revision {{ result.revision_old }}) → {{ result.new }} (revision {{ result.revision_new }})</h2></div>
+  <dl class="kv kv--wide">
+    <div><dt>Documents added</dt><dd class="mono">{{ result.documents_added | join(", ") or "—" }}</dd></div>
+    <div><dt>Documents removed</dt><dd class="mono" data-testid="diff-docs-removed">{{ result.documents_removed | join(", ") or "—" }}</dd></div>
+    <div><dt>Chunks added</dt><dd class="mono">{{ result.chunks_added | join(", ") or "—" }}</dd></div>
+    <div><dt>Chunks removed</dt><dd class="mono">{{ result.chunks_removed | join(", ") or "—" }}</dd></div>
+    <div><dt>Current versions before</dt><dd class="mono">{% for p, v in result.current_old.items() %}{{ p }} v{{ v | join("/v") }}{% if not loop.last %} · {% endif %}{% endfor %}</dd></div>
+    <div><dt>Current versions after</dt><dd class="mono" data-testid="diff-current-new">{% for p, v in result.current_new.items() %}{{ p }} v{{ v | join("/v") }}{% if not loop.last %} · {% endif %}{% endfor %}</dd></div>
+    <div><dt>Policies with two current versions</dt><dd class="mono" data-testid="diff-two-current">{{ result.policies_with_two_current_versions | join(", ") or "none" }}</dd></div>
+    <div><dt>Policies no longer answerable</dt><dd class="mono" data-testid="diff-lost">{{ result.policies_lost | join(", ") or "none" }}</dd></div>
+  </dl>
+</section>
+
+<section class="card card--table">
+  <div class="card-head"><h2 class="card-title">Changed chunks</h2></div>
+  <table class="table table--compact">
+    <thead><tr><th>Chunk</th><th>Fields</th><th>Before</th><th>After</th></tr></thead>
+    <tbody>
+      {% for c in result.chunks_changed %}
+      <tr><td class="mono">{{ c.chunk_id }}</td><td class="mono">{{ c.fields | join(", ") }}</td><td class="mono small">{{ c.old }}</td><td class="mono small">{{ c.new }}</td></tr>
+      {% else %}
+      <tr><td colspan="4" class="muted">No chunk changed in place.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

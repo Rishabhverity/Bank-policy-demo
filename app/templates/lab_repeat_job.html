@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+{% set lab_tab = "repeat" %}
+
+{% block title %}Repeat job {{ record.run_id }} · Training Lab{% endblock %}
+
+{% block content %}
+{% if job.status == "running" %}<meta http-equiv="refresh" content="4">{% endif %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url('/lab') }}">Training Lab</a><span aria-hidden="true">/</span><a href="{{ url('/lab/repeat') }}">Repeat runner</a><span aria-hidden="true">/</span><span class="breadcrumb-current">{{ record.run_id }}</span></nav>
+<header class="page-head page-head--split">
+  <div>
+    <h1 class="page-title">Repeat job {{ record.run_id }}</h1>
+    <p class="page-meta muted" data-testid="repeat-status">{{ job.status }} · {{ job["items"] | length }} of {{ job.declared.runs }} runs · concurrency {{ job.declared.concurrency }}{% if job.status == "running" %} · refreshing every 4 s{% endif %}</p>
+  </div>
+  <a class="btn btn-outline" href="{{ url('/lab/runs/' ~ record.run_id ~ '/export.json') }}">Export (JSON)</a>
+</header>
+{% include "_lab_nav.html" %}
+{% if job.status == "interrupted" %}<div class="notice notice-warn" data-testid="job-interrupted"><p class="notice-title">This job was interrupted.</p><p class="notice-body">{{ job.interrupted_reason }} The results below are the part that finished.</p></div>{% endif %}
+
+<section class="card">
+  <div class="card-head"><h2 class="card-title">Declared before the first run</h2><span class="muted mono">{{ job.declared.declared_at }}</span></div>
+  <dl class="kv kv--wide">
+    <div><dt>Question</dt><dd>{{ job.question }}</dd></div>
+    <div><dt>Band</dt><dd data-testid="repeat-band-declared">{{ job.declared.band_text }} (≥ {{ job.declared.band_threshold | pct }})</dd></div>
+    <div><dt>Equivalence rule</dt><dd class="small">{{ job.declared.equivalence_rule }}</dd></div>
+    <div><dt>Frozen evidence</dt><dd class="mono">{{ job.frozen_evidence | join(", ") or "none" }}</dd></div>
+    <div><dt>Workspace</dt><dd class="mono small">pack {{ job.workspace.corpus_id }}{% if show_faults() %} · faults {{ job.workspace.faults_active | join(", ") or "none" }}{% endif %} · {{ job.workspace.profile.model }} · t {{ job.workspace.profile.temperature }} · top-p {{ job.workspace.profile.top_p }}</dd></div>
+  </dl>
+</section>
+
+{% if job.summary %}
+{% set s = job.summary %}
+<section class="card" data-testid="repeat-summary">
+  <div class="card-head"><h2 class="card-title">Result</h2>
+    <span class="chip {{ 'chip--ok' if s.band_verdict == 'within band' else 'chip--fail' }}" data-testid="repeat-verdict">{{ s.band_verdict }}</span></div>
+  <div class="metric-grid">
+    <div class="metric-card"><p class="metric-label">Equivalence rate</p><p class="metric-value" data-testid="repeat-rate">{{ s.equivalence_rate | pct }}</p><p class="muted small">{{ s.completed }} runs · {{ s.errors }} errors</p></div>
+    <div class="metric-card"><p class="metric-label">First token p50 / p95 / p99</p><p class="metric-value">{{ s.ttft_ms.p50 }} / {{ s.ttft_ms.p95 }} / {{ s.ttft_ms.p99 }} ms</p></div>
+    <div class="metric-card"><p class="metric-label">Completion p50 / p95 / p99</p><p class="metric-value">{{ s.total_ms.p50 }} / {{ s.total_ms.p95 }} / {{ s.total_ms.p99 }} ms</p></div>
+    <div class="metric-card"><p class="metric-label">Mean tokens in / out</p><p class="metric-value">{{ s.mean_tokens_in }} / {{ s.mean_tokens_out }}</p></div>
+    <div class="metric-card"><p class="metric-label">Mean cost per question</p><p class="metric-value">${{ "%.6f" | format(s.mean_cost_usd or 0) }}</p>
+      {% if s.baseline %}<p class="small {{ '' if s.baseline.within_10_pct else 'text-fail' }}">{{ s.baseline.change_pct }}% vs {{ s.baseline.run_id }} · {{ "within" if s.baseline.within_10_pct else "outside" }} 10%</p>{% endif %}</div>
+  </div>
+  <p class="muted small">Conditions: concurrency {{ s.conditions.concurrency }} · {{ s.conditions.model }} · t {{ s.conditions.temperature }} · top-p {{ s.conditions.top_p }}. An objective without its percentile and conditions is not verifiable (NFR-06).</p>
+  <table class="table table--compact" data-testid="repeat-outcomes">
+    <thead><tr><th>Outcome signature</th><th>Runs</th></tr></thead>
+    <tbody>{% for o in s.outcomes %}<tr><td class="mono small">{{ o.signature }}</td><td class="mono">{{ o.count }}</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+{% endif %}
+
+<section class="card card--table">
+  <div class="card-head"><h2 class="card-title">Runs</h2></div>
+  <table class="table table--compact">
+    <thead><tr><th>#</th><th>Run</th><th>Status</th><th>Citations</th><th>First token</th><th>Total</th><th>Tokens in/out</th><th>Outcome</th></tr></thead>
+    <tbody>
+      {% for i in job["items"] | sort(attribute="n") %}
+      <tr>
+        <td class="mono">{{ i.n }}</td>
+        {% if i.error %}<td colspan="7" class="text-fail small">{{ i.error }}</td>{% else %}
+        <td><a class="mono" href="{{ url('/assistant/runs/' ~ i.run_id) }}">{{ i.run_id }}</a></td>
+        <td>{{ i.status }}</td><td class="mono">{{ i.citations | join(", ") }}</td>
+        <td class="mono">{{ i.ttft_ms }} ms</td><td class="mono">{{ i.total_ms }} ms</td><td class="mono">{{ i.tokens_in }}/{{ i.tokens_out }}</td>
+        <td class="mono small">{{ i.signature.kind }} · cancel ruled out {{ i.signature.cancellation_ruled_out }} · recovery {{ i.signature.recovery_offered }}</td>{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

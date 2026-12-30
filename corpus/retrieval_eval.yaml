@@ -1,0 +1,45 @@
+# Retrieval evaluation set (book §17.1, FR-16). Versioned: every retrieval
+# measurement records the version it used, and results from different versions
+# are not comparable.
+#
+# gold        chunk ids that answer the question (hit@k / MRR use these)
+# distractor  a plausible chunk that does not answer it. Relevance is a property
+#             of the question, not of the chunk: P04 is noise for q1 and gold for q4.
+
+version: retrieval-eval-v1
+corpus: live
+questions:
+  - id: q1
+    question: A settled international transfer — can the customer cancel it?
+    gold: [P02-v2.0-01, P03-v2.0-01]
+    gold_policies: [P02, P03]
+    distractor: [P04-v1.1-01]
+    exercises: canonical case; distractor shares vocabulary but concerns the wrong transfer type
+
+  - id: q2
+    question: Can an international transfer be cancelled before settlement?
+    gold: [P01-v2.0-01]
+    gold_policies: [P01]
+    distractor: [P02-v2.0-01]
+    exercises: near-miss on status; the two policies differ only by settlement state
+
+  - id: q3
+    question: What can be done after settlement?
+    gold: [P03-v2.0-01]
+    gold_policies: [P03]
+    distractor: [P01-v2.0-01]
+    exercises: recovery route; distractor offers a cancellation path that does not apply
+
+  - id: q4
+    question: Can a scheduled domestic transfer be stopped?
+    gold: [P04-v1.1-01]
+    gold_policies: [P04]
+    distractor: [P01-v2.0-01]
+    exercises: reverses the canonical distractor, so P04 is gold here and noise in q1
+
+  - id: q5
+    question: The customer reports the transfer was not authorised.
+    gold: [P05-v1.4-01]
+    gold_policies: [P05]
+    distractor: [P03-v2.0-01]
+    exercises: routes to fraud escalation rather than recovery

@@ -1,0 +1,349 @@
+{% extends "base.html" %}
+
+{% block title %}Test case generator · BankPolicy Copilot{% endblock %}
+
+{% block content %}
+{% set spec = specs[selected] if selected in specs else none %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <span class="breadcrumb-current">Test cases</span>
+</nav>
+
+<div class="assistant-layout" data-testid="testgen">
+  <section class="card assistant-chat" aria-labelledby="testgen-title">
+    <div class="assistant-chat-head">
+      <h1 class="assistant-title" id="testgen-title">
+        Test case generator
+      </h1>
+      <p class="muted assistant-meta">Drafts test cases for one exercise · you fill the expected results</p>
+    </div>
+
+    <div class="notice notice-danger" id="tg-error" data-testid="testgen-error" role="alert" hidden>
+      <p class="notice-title" id="tg-error-message"></p>
+      <p class="notice-body mono" id="tg-error-code"></p>
+    </div>
+
+    <div class="chat-thread" data-testid="testgen-thread">
+      {% if not thread %}
+      <p class="muted" data-testid="testgen-empty">Choose the exercise, how many cases and which kinds on the right, then Generate.</p>
+      {% endif %}
+      {% for t in thread %}
+      <div class="chat-bubble chat-bubble--user tg-request" data-testid="tg-request-{{ t.id }}">
+        {{ t.n }} test case{{ "" if t.n == 1 else "s" }} for {{ t.exercise_id }}: {{ t.kinds | join(", ") }}{% if t.note %}<span class="tg-req-note">“{{ t.note }}”</span>{% endif %}
+      </div>
+      <div class="chat-turn chat-turn--assistant{% if t.id == current_run %} is-current{% endif %}" id="run-{{ t.id }}">
+        {% if t.status == "ok" %}
+        <div class="chat-bubble chat-bubble--assistant" data-testid="tg-result-{{ t.id }}">
+          <div class="tg-table-wrap">
+            <table class="tg-table">
+              <thead><tr>{% for c in t.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+              <tbody>
+                {% for r in t.rows %}
+                <tr>{% for c in t.columns %}{% if c in t.blank %}<td class="tg-blank">you fill</td>{% else %}<td>{{ r[loop.index0] if loop.index0 < r | length else "" }}</td>{% endif %}{% endfor %}</tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="chat-badges">
+          <span class="badge badge--assist-confidence">{{ t.rows | length }} case{{ "" if t.rows | length == 1 else "s" }}</span>
+          {% if t.paste_tab %}<span class="badge badge--assist-escalation">Paste into {{ t.paste_tab }}</span>{% endif %}
+          <span class="badge badge--assist-validated">{% if t.cached %}from cache · not counted{% else %}{{ "{:,}".format(t.tokens) }} tokens{% endif %}</span>
+        </div>
+        {% elif t.status == "blocked" %}
+        <div class="chat-bubble chat-bubble--assistant tg-blocked" data-testid="tg-blocked-{{ t.id }}">{{ t.message or blocked_message }} Nothing was counted.</div>
+        {% elif t.status == "refused" %}
+        <div class="chat-bubble chat-bubble--assistant tg-blocked" data-testid="tg-refused-{{ t.id }}">{{ t.message or ("The generator only drafts test cases for " ~ t.exercise_id ~ ".") }} Nothing was added.</div>
+        {% else %}
+        <div class="chat-bubble chat-bubble--assistant tg-blocked" data-testid="tg-failed-{{ t.id }}">The generator could not answer this one. Please try again.</div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+
+    <form class="tg-builder" id="tg-form" method="post" action="{{ url('/testgen/generate') }}" data-testid="tg-form"
+          data-busy="Generating…" data-busy-note="The generator is drafting your cases. This usually takes a few seconds. There is no need to click again.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="assistant-ask">
+        <textarea class="field ask-field" name="note" id="tg-note" rows="2" maxlength="400" data-testid="tg-note"
+                  aria-label="Note for the generator (optional)"
+                  placeholder="Optional note, e.g. focus on amounts just above and below a limit (Enter to generate, Shift+Enter for a new line)"></textarea>
+        <button class="btn btn-teal" type="submit" data-testid="tg-generate" title="Each Generate uses 1 generation; repeats come from cache for free.">Generate</button>
+      </div>
+      <div class="tg-meter muted small">
+        <details class="tg-preview" data-testid="tg-preview">
+          <summary>Show the request that will be sent</summary>
+          <pre id="tg-preview-text"></pre>
+          <button class="btn btn-outline btn-compact" type="button" id="tg-copy-prompt">Copy prompt for your Prompt log</button>
+        </details>
+        <span class="tg-hint"><span class="tg-words" id="tg-words" data-testid="tg-words">0 / 30 words</span> · 1 generation each · repeats free from cache</span>
+      </div>
+    </form>
+  </section>
+
+  <aside class="assistant-evidence tg-side" aria-label="Budget and exercise">
+    <details class="tg-budget" data-testid="tg-budget">
+      <summary class="evidence-title tg-budget-sum">
+        <span>Budget</span>
+        <span class="tg-budget-count mono"><span data-testid="tg-used">{{ budget.used }}</span>{% if budget.limit %}/<span id="tg-limit">{{ budget.limit }}</span>{% else %} · no limit{% endif %}</span>
+        <span class="tg-caret" aria-hidden="true"></span>
+      </summary>
+      {% if budget.limit %}
+      <div class="tg-bar{% if budget.pct >= 90 %} is-high{% elif budget.pct >= 70 %} is-mid{% endif %}" id="tg-bar"><i style="width: {{ budget.pct }}%"></i></div>
+      {% endif %}
+      <dl class="evidence-meta mono">
+        {% if budget.limit %}<div><dt>Left</dt><dd data-testid="tg-left">{{ budget.left }}</dd></div>{% endif %}
+        <div><dt>Tokens used</dt><dd data-testid="tg-tokens">{{ "{:,}".format(budget.tokens) }}</dd></div>
+        <div><dt>From cache</dt><dd data-testid="tg-cached">{{ budget.cached }}</dd></div>
+      </dl>
+    </details>
+
+    <h2 class="evidence-title">Request</h2>
+    <div class="tg-request-box evidence-card" data-testid="tg-settings">
+      <div class="tg-set">
+        <label class="tg-set-label" for="tg-exercise">Exercise</label>
+        <select class="tg-select" form="tg-form" name="exercise" id="tg-exercise" data-testid="tg-exercise">
+          {% for sid, s in specs.items() %}
+          <option value="{{ sid }}"{% if sid == selected %} selected{% endif %}>{{ sid }}{% if s.title %} · {{ s.title }}{% endif %}</option>
+          {% endfor %}
+        </select>
+        <label class="tg-set-label" for="tg-n">How many</label>
+        <select class="tg-select tg-select--n" form="tg-form" name="n" id="tg-n" data-testid="tg-n">
+          {% for n in (5, 10, 15, 20) %}<option value="{{ n }}"{% if spec and n == spec.default_n %} selected{% endif %}>{{ n }}</option>{% endfor %}
+        </select>
+        <span class="tg-set-label" id="tg-kind-label">{{ spec.kind_label if spec else "Kinds of case" }}</span>
+        <div class="tg-kinds" role="group" aria-labelledby="tg-kind-label">
+          <div class="tg-chips" id="tg-chips" data-testid="tg-kinds">
+            {% if spec %}{% for k in spec.kinds %}
+            <label class="tg-chip"><input type="checkbox" form="tg-form" name="kinds" value="{{ k }}" checked><span>{{ k }}</span></label>
+            {% endfor %}{% endif %}
+          </div>
+          <label class="tg-all"><input type="checkbox" id="tg-all" checked data-testid="tg-select-all"> Select all</label>
+        </div>
+      </div>
+    </div>
+
+    <h2 class="evidence-title">Exercise</h2>
+    <div class="tg-ctx evidence-card" data-testid="tg-context">
+      <dl class="tg-ctx-list" id="tg-ctx">
+        {% if spec %}
+        <dt>Paste into</dt><dd><b>{{ spec.paste_tab }}</b></dd>
+        <dt>Generated</dt><dd>{{ spec.generated | join(" · ") }}</dd>
+        {% if spec.blank %}<dt>You fill</dt><dd class="muted">{{ spec.blank | join(" · ") }}</dd>{% endif %}
+        {% endif %}
+      </dl>
+      <button class="tg-link" type="button" id="tg-show-system" data-testid="tg-show-system">View system prompt</button>
+    </div>
+
+    {% set ok_runs = thread | selectattr("status", "equalto", "ok") | list %}
+    {% set picked = ok_runs | selectattr("id", "equalto", current_run) | list %}
+    {% set dl = picked[0] if picked else (ok_runs[-1] if ok_runs else none) %}
+    {% if dl %}
+    <div class="tg-download" data-testid="tg-download">
+      <div class="tg-dl-row">
+        <h2 class="evidence-title tg-dl-title">Download</h2>
+        <div class="tg-actions" data-run='{{ {"columns": dl.columns, "rows": dl.rows, "blank": dl.blank} | tojson }}'>
+          <a class="tg-dl-btn" href="{{ url('/testgen/runs/' ~ dl.id ~ '.csv') }}" data-testid="tg-csv" title="Download CSV">CSV</a>
+          <button class="tg-dl-btn" type="button" data-copy="tsv" data-testid="tg-copy-tsv" title="Copy for Excel">Excel</button>
+          <button class="tg-dl-btn" type="button" data-copy="md" data-testid="tg-copy-md" title="Copy Markdown">MD</button>
+        </div>
+      </div>
+      <p class="tg-dl-run muted small mono">{{ dl.exercise_id }} · {{ dl.rows | length }} case{{ "" if dl.rows | length == 1 else "s" }} · {{ dl.created_at | day_month_time }}</p>
+    </div>
+    {% endif %}
+
+    {% if thread %}
+    <h2 class="evidence-title recent-title" id="tg-recent-title">Recent generations</h2>
+    <ul class="recent-list" aria-labelledby="tg-recent-title" data-testid="tg-recent">
+      {% for t in thread | reverse %}
+      <li class="recent-item{% if dl and t.id == dl.id %} is-current{% endif %}">
+        <a href="{{ url('/testgen') }}?run={{ t.id }}#run-{{ t.id }}">{{ t.n }} test case{{ "" if t.n == 1 else "s" }} for {{ t.exercise_id }}</a>
+        <span class="muted small mono">{{ t.id }} · {{ t.created_at | day_month_time }} · {% if t.status != "ok" %}{{ t.status }}{% elif t.cached %}cache{% else %}{{ "{:,}".format(t.tokens) }} tok{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </aside>
+</div>
+
+<div class="modal-overlay" id="tg-system-modal" hidden>
+  <div class="modal tg-modal" role="dialog" aria-modal="true" aria-labelledby="tg-system-title">
+    <h2 class="modal-title" id="tg-system-title">System prompt</h2>
+    <pre class="tg-system" id="tg-system-text" data-testid="tg-system-text"></pre>
+    <div class="modal-actions"><button class="btn btn-outline" type="button" id="tg-system-close">Close</button></div>
+  </div>
+</div>
+
+<script type="application/json" id="tg-specs">{{ specs | tojson }}</script>
+<script>
+  (function () {
+    var specs = JSON.parse(document.getElementById("tg-specs").textContent);
+    var ex = document.getElementById("tg-exercise");
+    var n = document.getElementById("tg-n");
+    var chips = document.getElementById("tg-chips");
+    var note = document.getElementById("tg-note");
+    var words = document.getElementById("tg-words");
+    var preview = document.getElementById("tg-preview-text");
+    var LIMIT = 30;
+
+    function esc(s) { var d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+    function spec() { return specs[ex.value]; }
+    function kinds() { return Array.from(chips.querySelectorAll("input:checked")).map(function (i) { return i.value; }); }
+    function wordCount() { var t = note.value.trim(); return t ? t.split(/\s+/).length : 0; }
+
+    function renderSpec() {
+      var s = spec();
+      if (!s) { return; }
+      document.getElementById("tg-kind-label").textContent = s.kind_label;
+      document.getElementById("tg-all").checked = true;
+      document.getElementById("tg-all").indeterminate = false;
+      chips.innerHTML = s.kinds.map(function (k) {
+        return '<label class="tg-chip"><input type="checkbox" form="tg-form" name="kinds" value="' + esc(k) + '" checked><span>' + esc(k) + "</span></label>";
+      }).join("");
+      n.value = String(s.default_n);
+      var ctx = "<dt>Paste into</dt><dd><b>" + esc(s.paste_tab) + "</b></dd><dt>Generated</dt><dd>" + s.generated.map(esc).join(" · ") + "</dd>";
+      if (s.blank.length) { ctx += '<dt>You fill</dt><dd class="muted">' + s.blank.map(esc).join(" · ") + "</dd>"; }
+      document.getElementById("tg-ctx").innerHTML = ctx;
+      update();
+    }
+
+    function update() {
+      var s = spec();
+      var w = wordCount();
+      words.textContent = w + " / " + LIMIT + " words";
+      words.classList.toggle("is-over", w > LIMIT);
+      var ks = kinds();
+      document.querySelector('[data-testid="tg-generate"]').disabled = w > LIMIT || ks.length === 0;
+      if (s && s.preview) {
+        preview.textContent = s.preview
+          .split(s.marks.n).join(n.value)
+          .split(s.marks.kinds).join(ks.join("; "))
+          .split(s.marks.note).join(note.value.trim() || "none");
+      } else {
+        preview.textContent = "";
+      }
+    }
+
+    // Generate: POST /testgen/generate answers in JSON. A stored run (rows, cache hit or
+    // blocked note) reloads the page on it; anything else shows the error here.
+    var form = document.querySelector('[data-testid="tg-form"]');
+    var errBox = document.getElementById("tg-error");
+    function resetForm() {
+      form.dataset.submitted = "";
+      form.removeAttribute("aria-busy");
+      var b = form.querySelector('[data-testid="tg-generate"]');
+      b.textContent = "Generate";
+      var busy = form.parentNode.querySelector('[data-testid="busy-note"]');
+      if (busy) { busy.remove(); }
+      update();
+    }
+    function showBudget(b) {
+      if (!b) { return; }
+      var set = function (sel, v) { var el = document.querySelector(sel); if (el && v != null) { el.textContent = Number(v).toLocaleString(); } };
+      set('[data-testid="tg-used"]', b.used);
+      set("#tg-limit", b.limit);
+      set('[data-testid="tg-left"]', b.left);
+      set('[data-testid="tg-tokens"]', b.tokens);
+      set('[data-testid="tg-cached"]', b.cached);
+      var bar = document.getElementById("tg-bar");
+      if (bar && b.limit) {
+        var pct = Math.min(100, Math.round(100 * b.used / b.limit));
+        bar.firstElementChild.style.width = pct + "%";
+        bar.classList.toggle("is-high", pct >= 90);
+        bar.classList.toggle("is-mid", pct >= 70 && pct < 90);
+      }
+    }
+    function showError(code, message) {
+      document.getElementById("tg-error-message").textContent = message || "The generator could not answer just now. Please try again.";
+      document.getElementById("tg-error-code").textContent = code || "";
+      errBox.hidden = false;
+      errBox.scrollIntoView({ block: "nearest" });
+      resetForm();
+    }
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      errBox.hidden = true;
+      fetch(form.action, { method: "POST", body: new FormData(form), headers: { "Accept": "application/json" } })
+        .then(function (r) { return r.json().catch(function () { return {}; }); })
+        .then(function (body) {
+          if (body && body.run && body.run.id) {
+            window.location.href = window.location.pathname + "?run=" + encodeURIComponent(body.run.id) + "#run-" + encodeURIComponent(body.run.id);
+            return;
+          }
+          var err = (body && body.error) || {};
+          showBudget(body && body.budget);
+          showError(err.code, err.message);
+        })
+        .catch(function () { showError("", ""); });
+    });
+
+    ex.addEventListener("change", renderSpec);
+    n.addEventListener("change", update);
+    note.addEventListener("input", update);
+    note.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        var btn = form.querySelector('[data-testid="tg-generate"]');
+        if (!btn.disabled) { form.requestSubmit(); }
+      }
+    });
+    var all = document.getElementById("tg-all");
+    function syncAll() {
+      var boxes = chips.querySelectorAll("input"), on = chips.querySelectorAll("input:checked").length;
+      all.checked = on === boxes.length && on > 0;
+      all.indeterminate = on > 0 && on < boxes.length;
+    }
+    all.addEventListener("change", function () {
+      chips.querySelectorAll("input").forEach(function (i) { i.checked = all.checked; });
+      syncAll();
+      update();
+    });
+    chips.addEventListener("change", function () { syncAll(); update(); });
+
+    function copy(text, btn) {
+      var done = function () { var old = btn.textContent; btn.textContent = "Copied"; setTimeout(function () { btn.textContent = old; }, 1400); };
+      if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done); return; }
+      var t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select();
+      try { document.execCommand("copy"); done(); } finally { t.remove(); }
+    }
+    function cell(v) { return String(v == null ? "" : v); }
+    function table(run) {
+      return run.rows.map(function (r) {
+        return run.columns.map(function (c, i) { return run.blank.indexOf(c) >= 0 ? "" : cell(r[i]); });
+      });
+    }
+    function toTSV(run) {
+      // Excel keeps a multi-line cell (conversation turns) when it is quoted.
+      var clean = function (v) { v = v.replace(/\t/g, " ").replace(/\r\n?/g, "\n"); return /["\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+      return [run.columns.map(clean).join("\t")].concat(table(run).map(function (r) { return r.map(clean).join("\t"); })).join("\n");
+    }
+    function toMD(run) {
+      var clean = function (v) { return v.replace(/\|/g, "\\|").replace(/\r?\n/g, "<br>"); };
+      var head = "| " + run.columns.map(clean).join(" | ") + " |";
+      var rule = "| " + run.columns.map(function () { return "---"; }).join(" | ") + " |";
+      return [head, rule].concat(table(run).map(function (r) { return "| " + r.map(clean).join(" | ") + " |"; })).join("\n");
+    }
+    document.querySelectorAll(".tg-actions [data-copy]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var run = JSON.parse(btn.closest(".tg-actions").dataset.run);
+        copy(btn.dataset.copy === "md" ? toMD(run) : toTSV(run), btn);
+      });
+    });
+    document.getElementById("tg-copy-prompt").addEventListener("click", function (e) { copy(preview.textContent, e.target); });
+
+    var modal = document.getElementById("tg-system-modal");
+    document.getElementById("tg-show-system").addEventListener("click", function () {
+      var s = spec();
+      document.getElementById("tg-system-text").textContent = s && s.system ? s.system : "Not available.";
+      modal.hidden = false;
+    });
+    document.getElementById("tg-system-close").addEventListener("click", function () { modal.hidden = true; });
+    modal.addEventListener("click", function (e) { if (e.target === modal) { modal.hidden = true; } });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") { modal.hidden = true; } });
+
+    update();
+    var thread = document.querySelector('[data-testid="testgen-thread"]');
+    var current = document.querySelector(".chat-turn.is-current");
+    if (current) { current.scrollIntoView({ block: "nearest" }); } else if (thread) { thread.scrollTop = thread.scrollHeight; }
+  })();
+</script>
+{% endblock %}

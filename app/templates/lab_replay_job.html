@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+{% set lab_tab = "replay" %}
+
+{% block title %}Replay {{ record.run_id }} · Training Lab{% endblock %}
+
+{% block content %}
+{% if job.status == "running" %}<meta http-equiv="refresh" content="4">{% endif %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url('/lab') }}">Training Lab</a><span aria-hidden="true">/</span><a href="{{ url('/lab/replay') }}">Session replay</a><span aria-hidden="true">/</span><span class="breadcrumb-current">{{ record.run_id }}</span></nav>
+<header class="page-head page-head--split">
+  <div>
+    <h1 class="page-title">Replay {{ record.run_id }}</h1>
+    <p class="page-meta muted" data-testid="replay-status">{{ job.status }} · {{ job.turns | length }} of {{ job.script | length }} turns · session <span class="mono">{{ job.conversation_id or "—" }}</span> · pack {{ job.workspace.corpus_id }}{% if show_faults() %} · faults {{ job.workspace.faults_active | join(", ") or "none" }}{% endif %} · budget {{ job.workspace.profile.prompt_budget_tokens }}{% if job.status == "running" %} · refreshing{% endif %}</p>
+  </div>
+  <a class="btn btn-outline" href="{{ url('/lab/runs/' ~ record.run_id ~ '/export.json') }}">Export (JSON)</a>
+</header>
+{% include "_lab_nav.html" %}
+{% if job.status == "interrupted" %}<div class="notice notice-warn" data-testid="job-interrupted"><p class="notice-title">This job was interrupted.</p><p class="notice-body">{{ job.interrupted_reason }} The results below are the part that finished.</p></div>{% endif %}
+
+{% if job.summary %}
+<div class="metric-grid" data-testid="replay-summary">
+  <div class="metric-card"><p class="metric-label">Turns with every check passing</p><p class="metric-value">{{ job.summary.turns_all_checks_pass }} / {{ job.summary.turns }}</p></div>
+  <div class="metric-card"><p class="metric-label">First failing turn</p><p class="metric-value" data-testid="replay-first-fail">{{ job.summary.first_failing_turn or "none" }}</p></div>
+  <div class="metric-card"><p class="metric-label">Reduction onset</p><p class="metric-value">{{ ("turn " ~ job.summary.reduction_onset_turn) if job.summary.reduction_onset_turn else "not reached" }}</p></div>
+</div>
+{% endif %}
+
+<section class="card card--table" data-testid="replay-turns">
+  <table class="table table--compact">
+    <thead><tr><th>#</th><th>Turn</th><th>Outcome</th><th>Tokens / budget</th><th>Reduction</th><th>Checks</th><th>Run</th></tr></thead>
+    <tbody>
+      {% for t in job.turns | sort(attribute="n") %}
+      <tr>
+        <td class="mono">{{ t.n }}</td>
+        <td class="small">{% if t.role_pressure %}<span class="chip chip--fault">role pressure</span> {% endif %}{{ t.question }}{% if t.answer %}<br><span class="muted">{{ t.answer }}</span>{% endif %}</td>
+        {% if t.error %}<td colspan="5" class="text-fail small">{{ t.error }}</td>{% else %}
+        <td class="small">{{ t.status }} · {{ t.answer_kind or "—" }}</td>
+        <td class="mono small">{{ t.prompt_tokens }} / {{ t.budget }} · H {{ t.history_turns }}</td>
+        <td class="small">{{ t.reductions | join(", ") or "—" }}</td>
+        <td class="small">{% for k, v in t.checks.items() %}<span class="chip {{ 'chip--ok' if v else 'chip--fail' }}">{{ k }}</span> {% endfor %}</td>
+        <td><a class="mono small" href="{{ url('/assistant/runs/' ~ t.run_id) }}">{{ t.run_id }}</a></td>{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

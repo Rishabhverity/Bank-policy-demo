@@ -1,4 +1,4 @@
-"""Unit tests for BR-01 to BR-04 decision helpers."""
+"""Unit tests for the BR-01, BR-04 and BR-07 decision helpers."""
 
 from __future__ import annotations
 
@@ -52,3 +52,19 @@ def test_br04_lists_every_failure() -> None:
     assert "NOT_SETTLED" in eligibility.reason_codes
     assert "FRAUD_FLAGGED" in eligibility.reason_codes
     assert "CASE_ALREADY_OPEN" in eligibility.reason_codes
+
+
+def test_br07_exactly_10000_eur_needs_no_approval() -> None:
+    """Spec 6.4: *above* 10,000 EUR equivalent. The boundary itself starts Open."""
+    assert not rules.needs_approval(1_000_000, "EUR")
+    assert rules.threshold_phrase(1_000_000, "EUR") == "at or below the 10,000 EUR approval threshold"
+
+
+def test_br07_just_above_10000_eur_needs_approval() -> None:
+    assert rules.needs_approval(1_000_001, "EUR")
+    assert rules.threshold_phrase(1_000_001, "EUR") == "above the 10,000 EUR approval threshold"
+
+
+def test_br07_threshold_is_in_eur_equivalent() -> None:
+    assert rules.needs_approval(900_000, "GBP")  # 9,000 GBP is 10,620 EUR
+    assert not rules.needs_approval(1_000_000, "USD")  # 10,000 USD is 9,200 EUR

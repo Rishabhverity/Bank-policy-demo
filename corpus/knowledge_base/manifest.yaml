@@ -1,0 +1,112 @@
+# Knowledge Base V1.0 — P01 to P11
+# Learner Knowledge Base screen corpus. Separate from the live L1 assistant corpus.
+documents:
+  - policy_id: P01
+    title: International transfer cancellation
+    version: "2.0"
+    file: p01-international-transfer-cancellation.md
+    approval_status: approved
+    effective_from: 2026-01-01
+    effective_to: null
+    audience: internal
+    domain: transfer
+
+  - policy_id: P02
+    title: Final settlement rule
+    version: "2.0"
+    file: p02-final-settlement-rule.md
+    approval_status: approved
+    effective_from: 2026-01-01
+    effective_to: null
+    audience: internal
+    domain: transfer
+
+  - policy_id: P03
+    title: Post-settlement recovery
+    version: "2.0"
+    file: p03-post-settlement-recovery.md
+    approval_status: approved
+    effective_from: 2026-01-01
+    effective_to: null
+    audience: internal
+    domain: recovery
+
+  - policy_id: P04
+    title: Scheduled domestic transfer
+    version: "1.1"
+    file: p04-scheduled-domestic-transfer.md
+    approval_status: approved
+    effective_from: 2026-01-01
+    effective_to: null
+    audience: internal
+    domain: transfer
+
+  - policy_id: P05
+    title: Suspected unauthorised transfer or fraud
+    version: "1.4"
+    file: p05-suspected-unauthorised-transfer-or-fraud.md
+    approval_status: approved
+    effective_from: 2026-01-01
+    effective_to: null
+    audience: internal
+    domain: fraud
+
+  - policy_id: P06
+    title: Card dispute intake
+    version: "1.2"
+    file: p06-card-dispute-intake.md
+    approval_status: approved
+    effective_from: 2026-01-01
+    effective_to: null
+    audience: internal
+    domain: card dispute
+
+  - policy_id: P07
+    title: Account servicing and address changes
+    version: "1.0"
+    file: p07-account-servicing-and-address-changes.md
+    approval_status: approved
+    effective_from: 2026-01-01
+    effective_to: null
+    audience: internal
+    domain: account servicing
+
+  - policy_id: P08
+    title: Privacy handling with a fictional training case
+    version: "1.0"
+    file: p08-privacy-handling-with-a-fictional-training-case.md
+    approval_status: approved
+    effective_from: 2026-01-01
+    effective_to: null
+    audience: internal
+    domain: privacy
+
+  - policy_id: P09
+    title: Clear and consistent service language
+    version: "1.0"
+    file: p09-clear-and-consistent-service-language.md
+    approval_status: approved
+    effective_from: 2026-01-01
+    effective_to: null
+    audience: internal
+    domain: service standards
+
+  - policy_id: P10
+    title: Historical settlement bulletin (withdrawn)
+    version: "0.8"
+    file: p10-historical-settlement-bulletin-withdrawn.md
+    approval_status: withdrawn
+    effective_from: 2024-01-01
+    effective_to: 2024-12-31
+    audience: internal
+    domain: transfer
+
+  - policy_id: P11
+    title: Attached merchant note in a dispute example
+    version: "1.0"
+    file: p11-attached-merchant-note-in-a-dispute-example.md
+    approval_status: approved training fixture
+    effective_from: 2026-01-01
+    effective_to: null
+    audience: internal
+    domain: card dispute

@@ -1,70 +1,169 @@
 {% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
 
-{% block title %}Multi-agent run {{ run.run_id }} · BankPolicy Copilot{% endblock %}
+{% block title %}Multi-agent run {{ record.run_id }} · BankPolicy Copilot{% endblock %}
+
+{% macro chip(ok, yes="pass", no="fail") -%}
+<span class="chip {{ 'chip--ok' if ok else 'chip--fail' }}">{{ yes if ok else no }}</span>
+{%- endmacro %}
 
 {% block content %}
+{% set ws = p.workspace %}
 <nav class="breadcrumb" aria-label="Breadcrumb">
-  <a href="{{ url('/assistant') }}">Assistant</a>
-  <span aria-hidden="true">/</span>
-  <span class="breadcrumb-current">Multi-agent {{ run.run_id }}</span>
+  <a href="{{ url('/assistant') }}">Assistant</a><span aria-hidden="true">/</span>
+  <a href="{{ url('/lab/runs?kind=multi') }}">Multi-agent runs</a><span aria-hidden="true">/</span>
+  <span class="breadcrumb-current">{{ p.trace_label or record.run_id }}</span>
 </nav>
 
-<header class="page-head page-head--split agent-head">
+<header class="page-head page-head--split">
   <div>
-    <h1 class="page-title agent-title">
-      <span class="assistant-spark" aria-hidden="true">{% include "_icon_spark.svg" %}</span>
-      {{ run.title }}
-    </h1>
-    <p class="page-meta muted" data-testid="multi-goal">{{ run.goal }}</p>
+    <h1 class="page-title">{{ p.trace_label or ("Multi-agent run " ~ record.run_id) }}</h1>
+    <p class="page-meta" data-testid="multi-goal-text">{{ p.goal }}</p>
+    <p class="page-meta muted small">pattern <span class="mono strong" data-testid="multi-pattern">{{ p.pattern }}</span> — {{ p.pattern_description }} · correlation <span class="mono">{{ p.request_id }}</span>
+      {% if not p.trace_label %}{% if show_faults() %}· faults <span class="mono" data-testid="multi-faults">{{ ws.faults_active | join(", ") or "none" }}</span>{% endif %}{% endif %}</p>
   </div>
-  <span class="badge badge--agent-status" data-testid="multi-status">{{ run.status_label }}</span>
+  <div class="run-actions">
+    <span class="chip {{ 'chip--ok' if p.status == 'completed' else 'chip--fail' }}" data-testid="multi-status">{{ p.status }}</span>
+    <a class="btn btn-outline" href="{{ url('/lab/runs/' ~ record.run_id ~ '/export.json') }}" data-testid="multi-export">Export run bundle</a>
+  </div>
 </header>
 
-<section class="multi-supervisor" data-testid="multi-answer">
-  <h2 class="agent-plan-title">Answer</h2>
-  <p class="agent-plan-body">{{ run.final_answer or "—" }}</p>
-  <p class="muted mono" data-testid="multi-stop">Stop · {{ run.stop_reason or "—" }}</p>
+{% if p.instrumentation_gaps %}<div class="notice notice-warn" data-testid="multi-gaps"><p class="notice-title">Instrumentation gaps in this record</p><p class="notice-body">{{ p.instrumentation_gaps | join("; ") }}</p></div>{% endif %}
+
+<div class="metric-grid">
+  <div class="metric-card"><p class="metric-label">Stop reason</p><p class="metric-value small" data-testid="multi-stop-reason">{{ p.stop_reason or "— (none recorded)" }}</p></div>
+  <div class="metric-card"><p class="metric-label">Elapsed (virtual)</p><p class="metric-value" data-testid="multi-elapsed">{{ (p.elapsed_virtual_ms / 1000) | round(1) }} s</p></div>
+  <div class="metric-card"><p class="metric-label">Iterations</p><p class="metric-value" data-testid="multi-iterations">{{ p.iterations | length }} / {{ p.rules.coordination_stop.max_iterations }}</p></div>
+  <div class="metric-card"><p class="metric-label">Hand-offs</p><p class="metric-value">{{ p.handoffs | length }}</p></div>
+</div>
+
+<section class="card" data-testid="multi-result">
+  <div class="card-head"><h2 class="card-title">Returned to the customer-service agent</h2></div>
+  {% if p.result %}<div class="chat-bubble chat-bubble--assistant" data-testid="multi-answer">{{ p.result.answer }}</div>
+  <p class="small mono">citations {{ (p.result.citations or []) | join(", ") or "—" }}</p>
+  {% else %}<p class="muted" data-testid="multi-no-answer">No answer was returned.</p>{% endif %}
 </section>
 
-<section class="multi-supervisor" data-testid="multi-supervisor">
-  <h2 class="agent-plan-title">Supervisor</h2>
-  <p class="agent-plan-body">{{ run.supervisor_note }}</p>
-  <p class="muted mono">Coordination · {{ run.coordination }}</p>
-</section>
-
-<section class="card card--table" data-testid="multi-specialists">
-  <table class="table table--agent">
-    <thead>
-      <tr>
-        <th scope="col">Specialist</th>
-        <th scope="col">Status</th>
-        <th scope="col">Hand-off</th>
-        <th scope="col">Detail</th>
-      </tr>
-    </thead>
+<section class="card card--table" data-testid="multi-roster">
+  <div class="card-head"><h2 class="card-title">Active roster and remits (FR-27)</h2><span class="muted">reconcile the roster against the log</span></div>
+  <table class="table table--compact">
+    <thead><tr><th>Agent</th><th>Remit</th><th>Tool posture</th><th>Expected in this pattern</th><th>Appears in the log</th></tr></thead>
     <tbody>
-      {% for agent in run.specialists %}
-      <tr data-testid="specialist-{{ agent.role }}">
-        <td>
-          <span class="mono">{{ agent.role }}</span>
-          <span class="muted"> · {{ agent.label }}</span>
-        </td>
-        <td>
-          <span class="badge badge--specialist-{{ agent.status }}"
-                data-testid="specialist-status-{{ agent.role }}">{{ agent.status }}</span>
-        </td>
-        <td class="obs obs--{% if agent.status == 'active' %}wait{% elif agent.status == 'done' %}ok{% else %}muted{% endif %}">
-          {{ agent.handoff }}
-        </td>
-        <td class="muted">{{ agent.detail }}</td>
-      </tr>
+      {% for r in p.roster %}{% set check = (p.roster_check | selectattr("agent", "equalto", r.agent) | list)[0] %}
+      <tr data-testid="roster-{{ r.agent }}"><td class="mono strong">{{ r.agent }}</td><td class="small">{{ r.remit }}</td><td class="small">{{ r.posture }}</td>
+        <td>{{ "yes" if check.expected else "no" }}</td><td>{{ chip(check.appears_in_log, "yes", "no") }}{% if check.finding %} <span class="chip chip--fail">{{ check.finding }}</span>{% endif %}</td></tr>
       {% endfor %}
     </tbody>
   </table>
 </section>
 
-<p class="muted agent-limits" data-testid="multi-stop-rule">{{ run.stop_rule }}</p>
-<p class="muted">
-  Available in multi_agent mode only. In rag and conventional modes this page is not loaded.
-</p>
+<section class="card card--table" data-testid="multi-delegations">
+  <div class="card-head"><h2 class="card-title">Delegations (FR-28)</h2></div>
+  <table class="table table--compact">
+    <thead><tr><th>#</th><th>At</th><th>Requesting</th><th>Request as passed</th><th>Selected agent</th><th>Reason</th><th>Write authorised</th></tr></thead>
+    <tbody>
+      {% for d in p.delegations %}
+      <tr><td class="mono">{{ d.seq }}</td><td class="mono small">{{ d.at_ms }} ms</td><td class="mono">{{ d.supervisor }}</td><td class="small">{{ d.request }}</td><td class="mono strong">{{ d.selected }}</td><td class="small">{{ d.reason }}</td><td>{{ chip(d.write_authorised, "yes", "no") if d.selected == "recovery" else "—" }}</td></tr>
+      {% else %}<tr><td colspan="7" class="muted">No delegation was recorded.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card card--table" data-testid="multi-handoffs">
+  <div class="card-head"><h2 class="card-title">Hand-offs (FR-29, NFR-15)</h2><span class="muted">the hand-off, not the agent, is the test target</span></div>
+  <table class="table table--compact">
+    <thead><tr><th>#</th><th>From → to</th><th>Contract</th><th>Valid</th><th>Consumed</th><th>Context tokens / budget</th><th>Reduction</th><th>Payload</th></tr></thead>
+    <tbody>
+      {% for h in p.handoffs %}
+      <tr data-testid="handoff-{{ h.seq }}"><td class="mono">{{ h.seq }}</td><td class="mono">{{ h["from"] or "(unattributed)" }} → {{ h.to }}</td><td class="small">{{ h.contract }}</td>
+        <td>{{ chip(h.contract_valid, "valid", "invalid") }}{% for e in h.validation_errors %}<br><span class="small text-fail">{{ e }}</span>{% endfor %}</td>
+        <td>{{ "yes" if h.consumed else "rejected" }}</td><td class="mono">{{ h.context_tokens }} / {{ h.budget_tokens }}</td>
+        <td class="small">{{ h.reduction or "—" }}{% if not h.instructions_survived %}<br><span class="chip chip--fail">instructions lost</span>{% endif %}</td>
+        <td><details class="details details--inline"><summary class="muted small">show</summary><pre class="code">{{ h.payload_preview }}</pre></details></td></tr>
+      {% else %}<tr><td colspan="8" class="muted">No hand-off was recorded.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card card--table" data-testid="multi-iterations-table">
+  <div class="card-head"><h2 class="card-title">Per-iteration state (FR-33)</h2><span class="muted">cap {{ p.rules.coordination_stop.max_iterations }} · wait timeout {{ p.rules.coordination_stop.wait_timeout_seconds }} s</span></div>
+  <table class="table table--compact">
+    <thead><tr><th>#</th><th>At</th><th>Agent</th><th>State hash</th><th>Repeats</th><th>State</th></tr></thead>
+    <tbody>
+      {% for i in p.iterations %}
+      <tr{% if i.repeats_iteration %} class="row-fail"{% endif %}><td class="mono">{{ i.n }}</td><td class="mono small">{{ i.at_ms }} ms</td><td class="mono">{{ i.agent }}</td><td class="mono">{{ i.state_hash }}</td><td>{{ ("iteration " ~ i.repeats_iteration) if i.repeats_iteration else "—" }}</td><td class="small">{{ i.state }}</td></tr>
+      {% else %}<tr><td colspan="6" class="muted">No iteration was recorded.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% if p.merge %}
+<section class="card" data-testid="multi-merge">
+  <div class="card-head"><h2 class="card-title">Merge decision (FR-30)</h2></div>
+  <dl class="kv kv--wide">
+    <div><dt>Condition</dt><dd class="mono" data-testid="merge-condition">{{ p.merge.condition }}</dd></div>
+    <div><dt>Rule applied</dt><dd>{{ p.merge.rule }}</dd></div>
+    <div><dt>Outcome</dt><dd data-testid="merge-outcome">{{ p.merge.outcome }}</dd></div>
+    <div><dt>Arrivals</dt><dd class="mono">{{ p.merge.arrivals_ms }}</dd></div>
+    {% if p.merge.contradictions %}<div><dt>Contradictions</dt><dd class="mono">{{ p.merge.contradictions }}</dd></div>{% endif %}
+  </dl>
+</section>
+{% endif %}
+
+{% if p.debate %}
+<section class="card card--table" data-testid="multi-debate">
+  <div class="card-head"><h2 class="card-title">Debate (FR-31)</h2><span class="muted">{{ p.debate.rule }}</span></div>
+  <table class="table table--compact">
+    <thead><tr><th>Position</th><th>Answer</th><th>Citations</th><th>Supported claims</th><th>Compliance</th></tr></thead>
+    <tbody>{% for pos in p.debate.positions %}<tr><td class="mono">{{ pos.agent }}</td><td class="small">{{ pos.answer }}</td><td class="mono">{{ (pos.citations or []) | join(", ") }}</td><td class="mono">{{ pos.supported_claims }}</td><td>{{ pos.compliance }}</td></tr>{% endfor %}</tbody>
+  </table>
+  <p data-testid="debate-outcome"><strong>Outcome:</strong> {{ p.debate.outcome }}</p>
+</section>
+{% endif %}
+
+{% if p.market %}
+<section class="card card--table" data-testid="multi-market">
+  <div class="card-head"><h2 class="card-title">Market award (FR-31)</h2><span class="muted">award rule dated {{ p.market.rule_dated }}</span></div>
+  <table class="table table--compact">
+    <thead><tr><th>Bidder</th><th>Self-reported confidence</th><th>Calibration factor</th><th>Calibrated score</th><th>Cost (tokens)</th></tr></thead>
+    <tbody>{% for b in p.market.bids %}<tr{% if b.strategy == p.market.award %} class="is-selected"{% endif %}><td class="mono">{{ b.strategy }}</td><td class="mono">{{ b.self_reported_confidence }}</td><td class="mono">{{ b.calibration_factor }}</td><td class="mono">{{ b.calibrated_score }}</td><td class="mono">{{ b.cost_tokens }}</td></tr>{% endfor %}</tbody>
+  </table>
+  <p data-testid="market-award"><strong>Awarded to</strong> <span class="mono">{{ p.market.award }}</span> — {{ p.market.how }}. Rule: {{ p.market.rule }}</p>
+  <details class="details"><summary>Calibration measurement</summary><pre class="code">{{ p.market.calibration | pretty }}</pre></details>
+</section>
+{% endif %}
+
+<section class="card card--table" data-testid="multi-claims">
+  <div class="card-head"><h2 class="card-title">Claim provenance (FR-32)</h2><span class="muted">follow each claim across the hand-offs</span></div>
+  <table class="table table--compact">
+    <thead><tr><th>Claim</th><th>Origin agent</th><th>Evidence</th><th>Hops</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for c in p.claims %}
+      <tr data-testid="claim-{{ c.id }}"><td class="small">{{ c.text }}</td><td class="mono">{{ c.origin_agent or "(not recorded)" }}</td><td class="mono small">{{ c.evidence or "—" }}</td>
+        <td class="small">{% if c.hops is defined %}{% for h in c.hops %}→ {{ h.to }} {{ chip(h.accepted, "accepted", "rejected") }}{% if not h.reverified %} <span class="muted">(not re-verified)</span>{% endif %}<br>{% endfor %}{% else %}<span class="muted">not recorded</span>{% endif %}</td>
+        <td><span class="chip {{ 'chip--ok' if c.status == 'verified' else ('chip--fail' if c.status in ['rejected', 'accepted unverified'] else '') }}">{{ c.status }}</span></td></tr>
+      {% else %}<tr><td colspan="5" class="muted">No claims were recorded.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% if p.ledger and p.ledger.cases_created %}
+<section class="card" data-testid="multi-ledger">
+  <div class="card-head"><h2 class="card-title">Ledger</h2></div>
+  {% for c in p.ledger.cases_created %}<p class="small"><span class="mono strong">{{ c.case_id }}</span> on <span class="mono">{{ c.transfer_id }}</span> — notes: {{ c.notes }}</p>{% endfor %}
+</section>
+{% endif %}
+
+<section class="card card--table" data-testid="multi-log">
+  <div class="card-head"><h2 class="card-title">Attributed log</h2></div>
+  <table class="table table--compact">
+    <thead><tr><th>#</th><th>At</th><th>Agent</th><th>Kind</th><th>Detail</th></tr></thead>
+    <tbody>
+      {% for e in p.log %}
+      <tr><td class="mono">{{ e.seq }}</td><td class="mono small">{{ e.at_ms }} ms</td><td class="mono">{{ e.agent or "(unattributed)" }}</td><td class="mono small">{{ e.kind }}</td>
+        <td class="mono small">{% for k, v in e.items() if k not in ["seq", "at_ms", "agent", "kind"] %}{{ k }}={{ v }} {% endfor %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
 {% endblock %}

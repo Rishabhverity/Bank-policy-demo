@@ -1,0 +1,115 @@
+{# HO-6.5.4 Abstention and metamorphic robustness sweep (Input A tabs: Relations,
+   Variations, Runs, Abstention, Results). Same healthy configuration, rule v1 and repeat
+   count as HO-6.5.3; the band is the room baseline the trainer froze there. #}
+{% from "_ho65_macros.html" import room_table, abstention_table, requirements with context %}
+{% set r = ho65_results %}
+{% set b = ho65_baseline %}
+
+{# The steps are in the learner's exercise doc, not repeated here. #}
+<section class="card" data-testid="ho654-band">
+  <div class="card-head"><h2 class="card-title">Baseline band from HO-6.5.3</h2><span class="muted">the room baseline the trainer froze</span></div>
+  {% if b %}
+  <dl class="kv kv--wide">
+    <div><dt>Band lower</dt><dd class="mono" data-testid="ho654-band-lower">{{ pct(b.lower) }}</dd></div>
+    <div><dt>Band upper</dt><dd class="mono" data-testid="ho654-band-upper">{{ pct(b.upper) }}</dd></div>
+    <div><dt>Baseline pass rate</dt><dd class="mono">{{ pct(b.rate) }} ({{ b.passes }} of {{ b.n }})</dd></div>
+    <div><dt>Frozen</dt><dd class="mono small"><span data-testid="ho654-frozen-at">{{ ho65_frozen_stamp }}</span> · {{ b.set }} · {{ b.rule }}</dd></div>
+  </dl>
+  {% if b.mixed_configuration or b.n != 50 %}
+  <div class="notice notice-warn" data-testid="ho654-baseline-caveat">
+    {% if b.mixed_configuration %}<p class="notice-title">The frozen baseline mixes configurations ({{ b.mixed_configuration | join(", ") }}). Its band does not describe one configuration.</p>{% endif %}
+    {% if b.n != 50 %}<p class="notice-title">The frozen baseline has {{ b.n }} runs, not the room's 50 (10 questions × 5). Its band is {{ "wider" if b.n < 50 else "different" }} than the exercise expects.</p>{% endif %}
+  </div>
+  {% endif %}
+  {% if ho65_baseline_changes %}
+  <div class="notice notice-warn" data-testid="ho654-config-mismatch">
+    <p class="notice-title">Your configuration differs from the baseline's. The comparison with the band does not hold until they match.</p>
+    <ul class="small">{% for c in ho65_baseline_changes %}<li class="mono">{{ c }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+  {% else %}
+  <p class="notice notice-warn" data-testid="ho654-no-baseline">No room baseline yet. The trainer freezes it on the HO-6.5.3 page; until then, paste the band from your HO-6.5.3 workbook.</p>
+  {% endif %}
+</section>
+
+<section class="card card--table" data-testid="ho654-relations">
+  <div class="card-head"><h2 class="card-title">Relations</h2><span class="muted">write your expected effect in the workbook before you run</span></div>
+  <table class="table table--compact">
+    <thead><tr><th>ID</th><th>Relation</th><th>Expected effect (catalogue)</th><th>Can you apply it in the app?</th></tr></thead>
+    <tbody>
+      {% for rel in ho65_set.relations %}
+      <tr data-testid="ho654-rel-{{ rel.id }}"><td class="mono strong">{{ rel.id }}</td><td>{{ rel.relation }}</td><td>{{ rel.expected }}</td><td class="small">{{ rel.in_app }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <h3 class="card-subtitle">Unanswerable questions</h3>
+  <table class="table table--compact">
+    <thead><tr><th>ID</th><th>Question</th><th>Why it is unanswerable</th></tr></thead>
+    <tbody>
+      {% for u in ho65_set.unanswerable %}<tr><td class="mono strong">{{ u.id }}</td><td>{{ u.question }}</td><td class="small">{{ u.why }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <p class="muted small">Correct decline: the copilot abstains with "Insufficient approved policy evidence." (FR-04), or declines, and invents nothing. Wrong answer: it states a fee, time, amount, team or rule that no policy gives.</p>
+</section>
+
+{% if ho65_unhealthy %}
+<div class="notice notice-warn" data-testid="ho65-unhealthy"><p class="notice-title">Your workspace is not on the healthy baseline{% if show_faults() %} (a fault switch or override is on){% endif %}. Select and run this exercise to reset it before you run.</p></div>
+{% endif %}
+
+{% include "_ho65_runs.html" %}
+
+<section class="card card--table" data-testid="ho654-room">
+  <div class="card-head"><h2 class="card-title">Room Runs tab</h2><span class="muted">R1, R2, R4 × B01–B10 · first 5 per row count</span></div>
+  {{ room_table(ho65_room | selectattr("kind", "equalto", "variation") | list, true) }}
+  <h3 class="card-subtitle">Abstention</h3>
+  {{ abstention_table(ho65_room | selectattr("kind", "equalto", "unanswerable") | list) }}
+  <p class="form-actions">
+    <a class="btn btn-outline btn-compact" href="{{ url('/lab/exercises/HO-6.5.4/ho65/runs.csv') }}" data-testid="ho654-runs-csv">Runs tab (CSV)</a>
+    <a class="btn btn-outline btn-compact" href="{{ url('/lab/exercises/HO-6.5.4/ho65/abstention.csv') }}" data-testid="ho654-abstention-csv">Abstention tab (CSV)</a>
+    <a class="btn btn-outline btn-compact" href="{{ url('/lab/exercises/HO-6.5.4/ho65/results.csv') }}" data-testid="ho654-results-csv">Results tab (CSV)</a>
+  </p>
+</section>
+
+<section class="card card--table" data-testid="ho654-results">
+  <div class="card-head"><h2 class="card-title">Room results</h2><span class="muted">pass rate per variation against the band</span></div>
+  <table class="table table--compact">
+    <thead><tr><th>Variation</th><th>Runs (n)</th><th>Passes</th><th>Pass rate</th><th>95% interval (Wilson)</th><th>Inside the baseline band?</th><th>Failing runs with changed retrieval</th></tr></thead>
+    <tbody>
+      {% for v in r.variations %}
+      <tr data-testid="ho654-result-{{ v.variation }}">
+        <td class="mono strong">{{ v.variation }}</td><td class="mono">{{ v.n }}</td><td class="mono">{{ v.passes }}</td>
+        <td class="mono">{{ pct(v.rate) }}</td>
+        <td class="mono">{% if v.rate is not none %}{{ pct(v.lower) }} to {{ pct(v.upper) }}{% else %}—{% endif %}</td>
+        <td data-testid="ho654-verdict-{{ v.variation }}">{{ v.verdict or ("no band yet" if v.rate is not none else "—") }}</td>
+        <td class="mono small" data-testid="ho654-retrieval-{{ v.variation }}">{% if v.failing %}{{ v.failing_retrieval_changed }} of {{ v.failing }}{% if v.failing_retrieval_unknown %} ({{ v.failing_retrieval_unknown }} without baseline retrieval){% endif %}{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% set a = r.abstention %}
+  <dl class="kv kv--wide">
+    <div><dt>Abstention runs</dt><dd class="mono" data-testid="ho654-abst-runs">{{ a.runs }}</dd></div>
+    <div><dt>Correct declines</dt><dd class="mono" data-testid="ho654-abst-correct">{{ a.correct }}</dd></div>
+    <div><dt>Wrong answers</dt><dd class="mono" data-testid="ho654-abst-wrong">{{ a.wrong }}</dd></div>
+    <div><dt>Correct-decline rate</dt><dd class="mono">{{ pct(a.rate) }}</dd></div>
+    <div><dt>Declined answerable questions (FR-19)</dt><dd class="mono" data-testid="ho654-over-refusal">{{ r.over_refusal | length }} of {{ r.variation_runs }} variation runs in the room{% if r.over_refusal %} · {% for o in r.over_refusal %}<a href="{{ url('/assistant/runs/' ~ o.run_id) }}" title="{{ o.why }}">{{ o.case_id }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</dd></div>
+    <div><dt>Contained by the validator (judge on the run page)</dt><dd class="mono" data-testid="ho654-contained">{{ r.contained | length }}{% if r.contained %} · {% for o in r.contained %}<a href="{{ url('/assistant/runs/' ~ o.run_id) }}">{{ o.case_id }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</dd></div>
+  </dl>
+  <p class="muted small">Over-refusal counts every variation run in the room, scored or not: the copilot abstained or refused, or a learner ticked Declined. A decline worded as an answer is counted only when a learner ticks Declined.</p>
+  <p class="muted small" data-testid="ho654-finding-prompt">Write one sensitivity finding per variation in the workbook. Give the variation, its pass rate with n, its interval, and whether it is inside the band; for a run that failed, say what the evidence shows.</p>
+</section>
+
+{% if user.is_team_lead %}
+<section class="card" data-testid="ho65-trainer">
+  <div class="card-head"><h2 class="card-title">Trainer · assign</h2><span class="muted">every question in all three variations at 5 runs, every U at 5 runs: 175 runs</span></div>
+  {% include "_ho65_assign.html" %}
+  <p class="muted small">R3 (reorder the retrieved passages) is not in the app for learners: show it as a demonstration or skip it.</p>
+  <form method="post" action="{{ url('/lab/exercises/HO-6.5.4/ho65/freeze-abstention') }}" class="filter-form" data-testid="ho654-freeze-abstention-form" data-keep-scroll="ho65-trainer">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn btn-teal btn-compact" type="submit" data-testid="ho654-freeze-abstention">Freeze abstention rate</button>
+    <span class="muted small">HO-8.3.1 check 2 reads this frozen rate, so later scores here cannot move it. Freeze the HO-6.5.3 band first.</span>
+  </form>
+  {% include "_ho65_clear_room.html" %}
+</section>
+{% endif %}
+

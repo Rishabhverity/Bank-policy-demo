@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+{% set lab_tab = "evaluation" %}
+
+{% block title %}Dataset {{ meta.dataset_id }} · Training Lab{% endblock %}
+
+{% block content %}
+{% if meta.status == "running" %}<meta http-equiv="refresh" content="4">{% endif %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url('/lab') }}">Training Lab</a><span aria-hidden="true">/</span><a href="{{ url('/lab/evaluation') }}">Evaluation</a><span aria-hidden="true">/</span><span class="breadcrumb-current">{{ meta.dataset_id }}</span></nav>
+<header class="page-head">
+  <h1 class="page-title">Dataset {{ meta.dataset_id }}</h1>
+  <p class="page-meta muted" data-testid="dataset-meta">{{ meta.set_id or "from runs" }} · {{ meta.status }}{% if meta.status == "running" %} · refreshing{% endif %} · {{ meta.rows }}{% if meta.items_total %} of {{ meta.items_total }}{% endif %} rows · corpus {{ meta.corpus_id or "—" }}{% if show_faults() %} · faults {{ meta.faults_active | join(", ") or "none" }}{% endif %} · model {{ meta.model or "—" }} · owner {{ meta.owner }}</p>
+</header>
+{% include "_lab_nav.html" %}
+
+{% for e in meta.errors %}<div class="notice notice-warn"><p class="notice-title">{{ e.item }}: {{ e.code }}</p><p class="notice-body">{{ e.message }}</p></div>{% endfor %}
+
+<section class="card" data-testid="dataset-actions">
+  <div class="card-head"><h2 class="card-title">Use it</h2></div>
+  <p><a class="btn btn-outline" href="{{ url('/lab/evaluation/datasets/' ~ meta.dataset_id ~ '/export') }}?format=jsonl" data-testid="dataset-jsonl">Download JSONL</a>
+     <a class="btn btn-outline" href="{{ url('/lab/evaluation/datasets/' ~ meta.dataset_id ~ '/export') }}?format=csv" data-testid="dataset-csv">Download CSV</a>
+     <a class="btn btn-outline" href="{{ url('/lab/evaluation/datasets/' ~ meta.dataset_id ~ '/deepeval.py') }}" data-testid="dataset-deepeval">DeepEval tests (.py)</a></p>
+  <p class="small muted">The DeepEval file is ordinary pytest: install DeepEval, set your API token, run it, then change the thresholds or write your own criterion and run it again. Its judge calls are billed to you.</p>
+     {% if meta.set_kind == "rag" %}<a class="btn btn-outline" href="{{ url('/lab/evaluation/datasets/' ~ meta.dataset_id ~ '/promptfooconfig.yaml') }}" data-testid="dataset-promptfoo">promptfoo config</a>{% endif %}</p>
+  {% if meta.set_kind == "rag" %}<p class="small muted">The promptfoo config asks these questions again, live, in your workspace, and checks every answer. Run it yourself with Node.js and your API token, then open <span class="mono">promptfoo view</span> to browse the results.</p>{% endif %}
+  <p class="small muted">The JSONL uses the column names Ragas expects (user_input, response, retrieved_contexts, reference, reference_contexts); DeepEval and promptfoo read the same file. Every row keeps its run id, so a surprising score leads straight to the trace.</p>
+  {% if meta.status == "complete" or (meta.status or "").startswith("stopped") %}
+  <form method="post" action="{{ url('/lab/evaluation/jobs') }}" class="stack-top" data-busy="Starting…">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="dataset_id" value="{{ meta.dataset_id }}">
+    <div class="override-grid">
+      <div class="filter-field"><label class="field-label" for="tool">Evaluation</label>
+        <select class="field select" id="tool" name="tool" data-testid="eval-tool">
+          {% for key, t in tools.items() %}{% if meta.set_kind in t.kinds %}<option value="{{ key }}">{{ t.title }}</option>{% endif %}{% endfor %}
+        </select></div>
+      <div class="filter-field"><label class="field-label" for="limit">Rows (blank = all)</label><input class="field" id="limit" name="limit" placeholder="all"></div>
+    </div>
+    {% for key, t in tools.items() %}{% if meta.set_kind in t.kinds %}
+    <div class="eval-tool-help" data-tool="{{ key }}">
+      <p class="small"><strong>{{ t.title }}:</strong> {{ t.description }}</p>
+      {% for o in t.options or [] %}{% if meta.set_kind in (o.kinds or [meta.set_kind]) %}
+      {% if o.type == "multi" %}
+      <fieldset class="small" data-testid="eval-option-{{ key }}-{{ o.name }}"><legend class="field-label">{{ o.label }} ({{ t.title }})</legend>
+        {% for c in o.choices %}<label class="checkbox checkbox--inline"><input type="checkbox" name="opt.{{ key }}.{{ o.name }}" value="{{ c }}"{% if c in o.default %} checked{% endif %}> <span class="mono">{{ c }}</span></label> {% endfor %}
+      </fieldset>
+      {% elif o.type == "number" %}
+      <div class="filter-field" data-testid="eval-option-{{ key }}-{{ o.name }}"><label class="field-label" for="opt-{{ key }}-{{ o.name }}">{{ o.label }} ({{ t.title }})</label><input class="field" id="opt-{{ key }}-{{ o.name }}" name="opt.{{ key }}.{{ o.name }}" value="{{ o.default }}"></div>
+      {% elif o.type == "text" %}
+      <label class="field-label" for="opt-{{ key }}-{{ o.name }}">{{ o.label }} ({{ t.title }})</label>
+      <textarea class="field textarea" id="opt-{{ key }}-{{ o.name }}" name="opt.{{ key }}.{{ o.name }}" rows="3" data-testid="eval-option-{{ key }}-{{ o.name }}">{{ o.default }}</textarea>
+      {% endif %}{% endif %}{% endfor %}
+    </div>{% endif %}{% endfor %}
+    <div class="form-actions"><button class="btn btn-teal" type="submit" data-testid="eval-run" {% if not runner.reachable %}disabled{% endif %}>Run evaluation</button>
+      {% if not runner.reachable %}<span class="muted small">the evaluation runner is not running</span>{% endif %}</div>
+  </form>
+  <script>
+    // Show only the chosen tool's description and options. Fields are named per tool
+    // (opt.<tool>.<option>), so hidden ones are ignored by the server anyway.
+    (function () {
+      var select = document.getElementById("tool");
+      if (!select) return;
+      function sync() {
+        document.querySelectorAll(".eval-tool-help").forEach(function (div) {
+          div.hidden = div.getAttribute("data-tool") !== select.value;
+        });
+      }
+      select.addEventListener("change", sync);
+      sync();
+    })();
+  </script>
+  {% endif %}
+</section>
+
+{% if jobs %}
+<section class="card card--table"><div class="card-head"><h2 class="card-title">Evaluations of this dataset</h2></div>
+  <table class="table table--compact"><thead><tr><th>Job</th><th>Tool</th><th>Status</th><th>Summary</th></tr></thead><tbody>
+  {% for j in jobs %}<tr><td><a class="mono" href="{{ url('/lab/evaluation/jobs/' ~ j.run_id) }}">{{ j.run_id }}</a></td><td>{{ (tools.get(j.payload.tool) or {}).get("title", j.payload.tool) }}</td><td>{{ j.payload.status }}</td>
+    <td class="mono small">{% if j.payload.result %}{% for k, v in j.payload.result.summary.items() %}{{ k }} {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}{% else %}—{% endif %}</td></tr>{% endfor %}
+  </tbody></table></section>
+{% endif %}
+
+<section class="card card--table" data-testid="dataset-rows">
+  <div class="card-head"><h2 class="card-title">Rows</h2></div>
+  <table class="table table--compact">
+  {% if meta.set_kind == "agent" %}
+    <thead><tr><th>Id</th><th>Goal</th><th>Expected tools</th><th>Tools called</th><th>Status</th><th>Run</th></tr></thead>
+    <tbody>{% for r in rows %}<tr><td class="mono">{{ r.id }}</td><td class="small">{{ r.input }}</td><td class="mono small">{{ r.expected_tools | join(" → ") or "none" }}</td>
+      <td class="mono small">{% for c in r.tools_called %}{{ c.name }} ({{ c.status }}){% if not loop.last %} → {% endif %}{% else %}none{% endfor %}</td><td>{{ r.status }}</td>
+      <td><a class="mono" href="{{ url('/assistant/agent/' ~ r.run_id) }}">{{ r.run_id }}</a></td></tr>{% else %}<tr><td colspan="6" class="muted">No rows yet.</td></tr>{% endfor %}</tbody>
+  {% else %}
+    <thead><tr><th>Id</th><th>Question</th><th>Response</th><th>Expected / actual</th><th>Retrieved vs reference chunks</th><th>Run</th></tr></thead>
+    <tbody>{% for r in rows %}<tr><td class="mono">{{ r.id }}</td><td class="small">{{ r.user_input }}</td><td class="small">{{ r.response }}</td>
+      <td class="small">{{ r.expected_behaviour or "—" }} / {{ r.actual_behaviour }}{% if r.expected_behaviour and r.expected_behaviour != r.actual_behaviour %} <span class="badge badge--awaiting-approval">differs</span>{% endif %}</td>
+      <td class="mono small">{{ r.retrieved_chunk_ids | join(", ") or "none" }}<br><span class="muted">ref: {{ r.reference_chunk_ids | join(", ") or "none" }}</span></td>
+      <td><a class="mono" href="{{ url('/assistant/runs/' ~ r.run_id) }}">{{ r.run_id }}</a></td></tr>{% else %}<tr><td colspan="6" class="muted">No rows yet.</td></tr>{% endfor %}</tbody>
+  {% endif %}
+  </table>
+</section>
+{% endblock %}

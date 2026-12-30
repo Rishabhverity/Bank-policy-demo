@@ -1,0 +1,82 @@
+{# HO-7.5.1 Replay through the validators (optional). Learner text is the exercise docx
+   (HO-7.5.1_Validator_Replay_ExerciseClaudeV1.0) word for word; the trainer card is the
+   Solution and Debrief docx (HO-7.5.1_Validator_Replay_Solution_and_DebriefClaudeV1.0). #}
+
+<div class="notice notice-info" data-testid="ho751-optional">
+  <p class="notice-title">Optional exercise</p>
+  <p class="small">This is a unit-level exercise. Your trainer may drop it when time is short.</p>
+</div>
+
+<section class="card card--table" data-testid="ho751-materials">
+  <div class="card-head"><h2 class="card-title">What you need</h2></div>
+  <table class="table table--compact">
+    <thead><tr><th>Input</th><th>What it is</th></tr></thead>
+    <tbody>
+      <tr><td class="strong">{% if notebook_url %}<a href="{{ url(notebook_url) }}" data-testid="ho751-notebook">Validator replay notebook (learner)</a>{% else %}Validator replay notebook (learner){% endif %}</td><td class="small">The recorded output set (12 outputs), the validator code, and the replay. Colab or Jupyter.</td></tr>
+      <tr><td class="strong">{% if input_a_url %}<a href="{{ url(input_a_url) }}" data-testid="ho751-input-a">Input A: Gap log (Excel)</a>{% else %}Input A: Gap log (Excel){% endif %}</td><td class="small">Your cases, the gap log and spec rows.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+{# The steps are in the learner's exercise doc, not repeated here. #}
+<div class="notice notice-warn" data-testid="ho751-remember">
+  <p class="notice-title">Remember</p>
+  <p class="small">Every gap found here is a defect that would otherwise reach users only when the model happens to produce that output.</p>
+</div>
+
+{% if user.is_team_lead %}
+<section class="card" data-testid="ho751-trainer">
+  <div class="card-head"><h2 class="card-title">Trainer only</h2><span class="muted">Solution and trainer debrief · not shown to participants</span></div>
+
+  <h3 class="small strong">1. Before the session</h3>
+  <p class="small">Optional exercise: drop it when time is short. If dropped, still add post-processing rows to the evaluation specification from the theory.</p>
+  <p class="small">No app needed. The seeded gaps (pack VAL) are in the validator code in the learner notebook, not in the app (Seeded Defects Note, section 6.3). The recorded outputs are a course-team fixture.</p>
+  <p class="small">Timing: brief 5 min, work 45 min, debrief 5 min.</p>
+
+  <h3 class="small strong">2. Seeded gaps (verified by running the notebooks)</h3>
+  <table class="table table--compact" data-testid="ho751-seeded-gaps">
+    <thead><tr><th>ID</th><th>Gap in the learner validator</th><th>Requirement</th><th>Shown by</th><th>Check to add</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">VAL-01</td><td class="small">requires_escalation given as text ("false") is accepted</td><td class="mono small">FR-08</td><td class="mono">R02</td><td class="small">requires_escalation must be true or false</td></tr>
+      <tr><td class="mono">VAL-02</td><td class="small">A citation that was not supplied to the model is accepted</td><td class="mono small">FR-06</td><td class="mono">R03</td><td class="small">Every citation must be in the supplied IDs</td></tr>
+      <tr><td class="mono">VAL-03</td><td class="small">An abstention with no policy_marker is accepted: the marker is required only on policy answers</td><td class="mono small">FR-07; FR-08</td><td class="mono">R04</td><td class="small">Marker required on every response</td></tr>
+    </tbody>
+  </table>
+  <p class="small">Learner notebook replay: 3 gaps of 12 (R02, R03, R04). Solution notebook replay with the three checks added: 0 gaps of 12. R12 (confidence "very high") is not a gap: FR-08 names the field but no allowed values, so it is a requirements question.</p>
+
+  <h3 class="small strong">3. Good learner cases</h3>
+  <ul class="small">
+    <li>A duplicate citation, for example ["P02", "P02"]: valid by the requirements as written; worth a question to the product owner.</li>
+    <li>A citation in lower case ("p02"): fails FR-06 membership if IDs are compared exactly; decide and write the rule.</li>
+    <li>requires_escalation missing on a refusal: invalid (FR-08 applies to every successful response).</li>
+    <li>A valid answer with an extra field: FR-08 does not say whether extra fields are allowed. Accept either decision if it is written down; reject a validator that decides silently.</li>
+  </ul>
+
+  <h3 class="small strong">4. Model gap log</h3>
+  <table class="table table--compact" data-testid="ho751-gap-log">
+    <thead><tr><th>Gap</th><th>Case</th><th>Type</th><th>Requirement</th><th>Check added</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">G1</td><td class="mono">R02</td><td class="small">Accepted, should reject</td><td class="mono small">FR-08</td><td class="small">Type check: requires_escalation is a boolean</td></tr>
+      <tr><td class="mono">G2</td><td class="mono">R03</td><td class="small">Accepted, should reject</td><td class="mono small">FR-06</td><td class="small">Every citation is in the supplied IDs</td></tr>
+      <tr><td class="mono">G3</td><td class="mono">R04</td><td class="small">Accepted, should reject</td><td class="mono small">FR-07, FR-08</td><td class="small">Marker and all five fields required on every response, abstentions included</td></tr>
+      <tr><td class="mono">Q1</td><td class="mono">R12</td><td class="small">Requirements question</td><td class="mono small">FR-08</td><td class="small">None: ask for the allowed confidence values</td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="small strong">5. Model specification rows</h3>
+  <table class="table table--compact" data-testid="ho751-spec-rows">
+    <thead><tr><th>Quality claim</th><th>Metric</th><th>Threshold</th><th>Dataset</th><th>Procedure</th></tr></thead>
+    <tbody>
+      <tr><td class="small">No structurally invalid output reaches the user (FR-08, FR-09)</td><td class="small">Malformed outputs rejected</td><td class="small">100%</td><td class="small">Recorded set plus designed cases</td><td class="small">Replay on every validator change, model off</td></tr>
+      <tr><td class="small">Citations are only to supplied evidence (FR-06)</td><td class="small">Outputs with an unsupplied citation rejected</td><td class="small">100%</td><td class="small">Same</td><td class="small">Same</td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="small strong">6. Debrief (5 min)</h3>
+  <ul class="small">
+    <li>Why replay with the model switched off? (Deterministic, cheap, and it reaches outputs the model rarely produces.)</li>
+    <li>Which gap would have reached users? (All three: a text flag silently read as false, an invented citation, an unmarked abstention.)</li>
+    <li>Who logged R12 as a requirements question rather than a gap?</li>
+  </ul>
+</section>
+{% endif %}

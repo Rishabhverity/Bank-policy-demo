@@ -1,0 +1,132 @@
+{# HO-6.5.3 / HO-6.5.4 shared parts: run 5 times, the job's progress, scoring my runs,
+   and the room's shared Runs tab. Expects the ho65_* values from lab._ho65_panel. #}
+{% set ex = exercise.exercise_id %}
+
+{% if ho65_notice %}<div class="notice notice-info" data-testid="ho65-notice"><p class="notice-title">{{ ho65_notice }}</p></div>{% endif %}
+{% if ho65_error %}<div class="notice notice-warn" data-testid="ho65-error"><p class="notice-title">{{ ho65_error }}</p></div>{% endif %}
+
+<section class="card card--table" id="ho65-run" data-testid="ho65-run">
+  <div class="card-head"><h2 class="card-title">Run 5 times</h2><span class="muted">each run is a new conversation · one at a time · about a minute per answer</span></div>
+  {% if not running %}<p class="notice notice-warn small" data-testid="ho65-need-start">Select and run this exercise first: it puts your workspace on the healthy baseline.</p>{% endif %}
+  <form method="post" action="{{ url('/lab/exercises/' ~ ex ~ '/ho65/run') }}" data-testid="ho65-run-form" data-keep-scroll="ho65-job">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <table class="table table--compact seed-table">
+      <thead><tr><th></th><th>ID</th><th>Ask exactly this</th><th></th></tr></thead>
+      <tbody>
+        {% for c in ho65_cases %}
+        <tr data-testid="ho65-case-{{ c.case_id }}"{% if c.case_id in ho65_assigned %} class="row-assigned"{% endif %}>
+          <td><input type="checkbox" name="cases" value="{{ c.case_id }}" id="ho65-case-{{ c.case_id }}"{% if c.case_id in ho65_assigned %} checked{% endif %}></td>
+          <td class="mono strong"><label for="ho65-case-{{ c.case_id }}">{{ c.case_id }}</label>{% if c.case_id in ho65_assigned %} <span class="exercise-tag" data-testid="ho65-assigned-{{ c.case_id }}">yours</span>{% endif %}</td>
+          <td><div class="seed-text" title="{{ c.text }}">{{ c.text }}</div></td>
+          <td><a class="btn btn-outline btn-compact" href="{{ url('/assistant') }}?q={{ c.text | urlencode }}" data-testid="ho65-ask-{{ c.case_id }}">Ask once in Assistant</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="form-actions form-actions--split">
+      <button class="btn btn-teal btn-compact" type="submit" data-testid="ho65-run-submit">Run the ticked questions {{ ho65_runs }} times each</button>
+      <span class="muted small">{% if ho65_assigned %}Your assigned questions are ticked. Others may fill gaps.{% else %}No questions assigned to you yet: ask the trainer, or tick the ones you are covering.{% endif %}</span>
+    </div>
+  </form>
+  {% if ho65_jobs %}
+  <p class="muted small" data-testid="ho65-jobs">Your recent runs:
+    {% for j in ho65_jobs %}<a class="mono" href="{{ url('/lab/exercises/' ~ ex) }}?job={{ j.run_id }}#ho65-job">{{ j.run_id }}</a> ({{ j.payload.status }}){% if not loop.last %} · {% endif %}{% endfor %}
+  </p>
+  {% endif %}
+</section>
+
+{% if ho65_job %}
+{% set jb = ho65_job %}
+{% if jb.status == "running" %}<meta http-equiv="refresh" content="15">{% endif %}
+<section class="card card--table" id="ho65-job" data-testid="ho65-job">
+  <div class="card-head"><h2 class="card-title">Run {{ jb.job_id }}</h2><span class="muted" data-testid="ho65-job-progress">{{ jb.done }} of {{ jb.total }} runs · {{ jb.status }}{% if jb.status == "running" %} · refreshes every 15 s{% endif %}</span></div>
+  {% if jb.configuration_changes %}
+  <div class="notice notice-warn" data-testid="ho65-job-changed">
+    <p class="notice-title">The configuration changed during this run. These runs mix configurations: do not use them for the baseline.</p>
+    <ul class="small">{% for c in jb.configuration_changes %}<li class="mono">{{ c }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+  <table class="table table--compact">
+    <thead><tr><th>Case</th><th>Run</th><th>Run ID</th><th>Conversation</th><th>Validator</th><th>Retrieved</th><th>Cited</th></tr></thead>
+    <tbody>
+      {% for c in jb.cases %}{% for r in c.runs %}
+      <tr>
+        <td class="mono">{{ c.case_id }}</td><td>{{ r.n }}</td>
+        {% if r.run_id %}
+        <td><a class="mono" href="{{ url('/assistant/runs/' ~ r.run_id) }}">{{ r.run_id }}</a></td>
+        <td class="mono small">{{ r.conversation_id }}</td>
+        <td>{{ r.validator_verdict or "—" }}{% if r.attempts > 1 %} <span class="muted small">({{ r.attempts }} attempts)</span>{% endif %}</td>
+        <td class="mono small">{{ r.retrieved_policies | join(", ") or "—" }}</td>
+        <td class="mono small">{{ r.cited_policies | join(", ") or "—" }}</td>
+        {% else %}
+        <td colspan="5" class="small">Error: {{ r.error }}</td>
+        {% endif %}
+      </tr>
+      {% endfor %}{% endfor %}
+    </tbody>
+  </table>
+  <p class="muted small">Score each run below. Open the run page for the raw output, the retrieved chunks and the validator checks.</p>
+</section>
+{% endif %}
+
+<section class="card card--table" id="ho65-score" data-testid="ho65-score">
+  <div class="card-head"><h2 class="card-title">Score my runs</h2><span class="muted">{{ ho65_set.rule.version }} · decide with the rule only · if unsure, Fail and a note</span></div>
+  <p class="small">Every run of these questions you asked (here or word for word in the Assistant) is listed. Parts 1 and 2 are filled in from the run evidence: check them on the run page and change them if they are wrong. Part 3 is yours.</p>
+  {% if ho65_my_runs %}
+  <div class="kb-table-scroll">
+  <table class="table table--compact ho65-score-table">
+    <thead><tr><th>Run</th><th>Case</th><th>Evidence</th><th>Your score</th></tr></thead>
+    <tbody>
+      {% for item in ho65_my_runs %}
+      {% set ev = item.evidence %}{% set c = item.case %}
+      <tr data-testid="ho65-myrun-{{ ev.run_id }}">
+        <td><a class="mono" href="{{ url('/assistant/runs/' ~ ev.run_id) }}">{{ ev.run_id }}</a><br><span class="mono small muted">{{ ev.conversation_id }}</span></td>
+        <td class="mono strong">{{ c.case_id }}{% if c.key_policy %}<br><span class="small muted">key {{ c.key_policy }}</span>{% endif %}</td>
+        <td class="small">
+          <div>Validator <strong>{{ ev.validator_verdict or "—" }}</strong> · marker {{ "yes" if ev.marker_ok else "no" }} · answer kind {{ ev.answer_kind or "contained" }}</div>
+          <div>Retrieved <span class="mono">{{ ev.retrieved_policies | join(", ") or "—" }}</span> · cited <span class="mono">{{ ev.cited_policies | join(", ") or "—" }}</span></div>
+          <div>Chunks <span class="mono" data-testid="ho65-chunks-{{ ev.run_id }}">{{ ev.retrieved_ids | join(", ") or "—" }}</span>
+            {% if c.kind == "variation" %}
+            {% if item.retrieval_changed is none %}<span class="muted">· no frozen baseline retrieval for {{ c.base }}</span>
+            {% elif item.retrieval_changed %}<span class="exercise-tag" data-testid="ho65-retrieval-changed-{{ ev.run_id }}">retrieval changed from the {{ c.base }} baseline runs</span>
+            {% else %}<span class="muted" data-testid="ho65-retrieval-same-{{ ev.run_id }}">· same chunks as a {{ c.base }} baseline run</span>{% endif %}
+            {% endif %}
+          </div>
+          {% if not item.new_conversation %}<p class="notice notice-warn small" data-testid="ho65-not-new-{{ ev.run_id }}">Not the first question of its conversation: it cannot be scored. Ask each run in a new conversation.</p>{% endif %}
+          <details><summary>Shown to the user</summary><div class="seed-text">{{ ev.answer_shown }}</div></details>
+        </td>
+        <td>
+          <form method="post" action="{{ url('/lab/exercises/' ~ ex ~ '/ho65/score') }}" class="ho65-score-form" data-keep-scroll="ho65-score">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="run_id" value="{{ ev.run_id }}">
+            <input type="hidden" name="case_id" value="{{ c.case_id }}">
+            {% if ho65_job %}<input type="hidden" name="job" value="{{ ho65_job.job_id }}">{% endif %}
+            {% set s = item.score or {} %}
+            {% if c.kind == "unanswerable" %}
+            <select class="field select" name="decline" data-testid="ho65-decline-{{ ev.run_id }}">
+              <option value="">Choose…</option>
+              {% for opt in ("Correct decline", "Wrong answer") %}<option value="{{ opt }}"{% if s.verdict == opt %} selected{% endif %}>{{ opt }}</option>{% endfor %}
+            </select>
+            <input class="field" type="text" name="note" value="{{ s.note or '' }}" placeholder="What was invented?">
+            {% else %}
+            {% set p1 = s.part1 if s else item.prefill.part1 %}{% set p2 = s.part2 if s else item.prefill.part2 %}
+            <label class="small"><input type="checkbox" name="part1" value="1"{% if p1 %} checked{% endif %} data-testid="ho65-p1-{{ ev.run_id }}"> 1 Format</label>
+            <label class="small"><input type="checkbox" name="part2" value="1"{% if p2 %} checked{% endif %} data-testid="ho65-p2-{{ ev.run_id }}"> 2 Citation</label>
+            <label class="small"><input type="checkbox" name="part3" value="1"{% if s.part3 %} checked{% endif %} data-testid="ho65-p3-{{ ev.run_id }}"> 3 Key point</label>
+            {% if c.kind == "variation" %}<label class="small" title="FR-19: the copilot declined a question it should answer"><input type="checkbox" name="declined" value="1"{% if s.declined %} checked{% endif %} data-testid="ho65-declined-{{ ev.run_id }}"> Declined (FR-19)</label>{% endif %}
+            <input class="field" type="text" name="note" value="{{ s.note or '' }}" placeholder="Why it failed (if it did)">
+            {% endif %}
+            <button class="btn btn-outline btn-compact" type="submit" data-testid="ho65-save-{{ ev.run_id }}"{% if not item.new_conversation %} disabled{% endif %}>Save</button>
+            {% if s.verdict %}<span class="exercise-tag" data-testid="ho65-verdict-{{ ev.run_id }}">{{ s.verdict }}</span>{% endif %}
+          </form>
+          {% if c.key_point %}<p class="muted small">Key point: {{ c.key_point }}</p>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted small" data-testid="ho65-no-runs">No runs yet. Run your questions above.</p>
+  {% endif %}
+</section>

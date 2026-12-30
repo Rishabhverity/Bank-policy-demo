@@ -1,8 +1,0 @@
-{
-  "model": "qwen2.5:1.5b",
-  "temperature": 0,
-  "messages": [
-    {"role": "system", "content": "Reply with JSON only: {\"answer\":\"hi\",\"citations\":[],\"confidence\":\"low\",\"requires_escalation\":false,\"policy_marker\":\"REQ_POLICY_01\",\"insufficient_evidence\":false}"},
-    {"role": "user", "content": "Say hi as JSON PolicyAnswer"}
-  ]
-}

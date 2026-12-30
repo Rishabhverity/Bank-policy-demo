@@ -87,6 +87,10 @@
       <dt>Cancelled at</dt>
       <dd>{{ transfer.cancelled_at | full_stamp }}{% if transfer.cancel_reason %} · {{ transfer.cancel_reason }}{% endif %}</dd>
       {% endif %}
+      {% if transfer.cancellation_reference %}
+      <dt>Cancellation reference</dt>
+      <dd class="mono" data-testid="cancellation-reference">{{ transfer.cancellation_reference }}</dd>
+      {% endif %}
       <dt>Created by</dt>
       <dd>{{ transfer.created_by }}</dd>
     </dl>

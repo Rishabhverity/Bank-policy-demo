@@ -1,0 +1,282 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+{% set lab_tab = "workspace" %}
+
+{% block title %}{{ exercise.label }} {{ exercise.title }} · Training Lab · BankPolicy Copilot{% endblock %}
+
+{% block content %}
+{% set trainer_view = user.is_team_lead %}
+{# BP_SHOW_FAULTS off: participants see no pack, fault codes or control state (O7). #}
+{% set sf = show_faults() %}
+{% set for_other = target.user_id != user.user_id %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url('/lab') }}">Training Lab</a><span aria-hidden="true">/</span><span class="breadcrumb-current">{{ exercise.label }}</span></nav>
+<header class="page-head page-head--split">
+  <div>
+    <h1 class="page-title">{{ exercise.label }}</h1>
+    <p class="page-meta muted">{% if exercise.exercise_id == "HO-7.5.1" %}Module: 7 Functional Testing: Output Post-Processing and Schema Validation · Time: 55 min (optional) · Level: H1 guided · Supports: LO-7.3.1, LO-7.4.1 · BO4{% else %}{{ exercise.module }} · {{ exercise.minutes }} min{% if not exercise.uses_assistant %} · retrieval only, no model{% endif %}{% endif %}{% if for_other %} · workspace of <strong>{{ target.display_name }}</strong>{% endif %}</p>
+  </div>
+  <div class="exercise-actions" data-testid="exercise-actions">
+    {% if running %}
+    <span class="exercise-tag" data-testid="exercise-running">Running{% if sf %}{% if ctx.exercise_control %} · control (faults off){% elif ctx.exercise_changed %} · changed{% endif %}{% endif %}</span>
+    {% if exercise.uses_assistant %}<a class="btn btn-teal btn-compact" href="{{ url('/assistant') }}" data-testid="exercise-go-assistant">Go to Assistant →</a>{% elif exercise.exercise_id == "HO-1.2.1" %}<a class="btn btn-teal btn-compact" href="#ho121-workbench" data-testid="exercise-go-workbench">Go to workbench ↓</a>{% elif exercise.exercise_id == "HO-5.5.1" %}<a class="btn btn-teal btn-compact" href="#ho551-workbench" data-testid="exercise-go-workbench">Go to Knowledge base screen ↓</a>{% endif %}{% if exercise.exercise_id in ("HO-6.5.3", "HO-6.5.4", "HO-8.3.1") %}<a class="btn btn-outline btn-compact" href="#ho65-run" data-testid="exercise-go-runs">Run and score ↓</a>{% endif %}
+    {% if exercise.faults and trainer_view %}
+    {# Control run: the same setup with the faults off, to compare against (healthy first).
+       Trainer only: no doc asks learners to switch the seeded faults off. #}
+    <form method="post" action="{{ url('/lab/exercises/' ~ exercise.exercise_id ~ ('/start' if ctx.exercise_control else '/control')) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if target.user_id != user.user_id %}<input type="hidden" name="participant" value="{{ target.user_id }}">{% endif %}
+      <button class="btn btn-outline btn-compact" type="submit" data-testid="exercise-control">{{ "Turn the faults back on" if ctx.exercise_control else "Run control (faults off)" }}</button>
+    </form>
+    {% endif %}
+    <a class="btn btn-outline btn-compact" href="{{ url('/lab') }}">Change settings in Lab</a>
+    <form method="post" action="{{ url('/lab/exercises/' ~ exercise.exercise_id ~ '/stop') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if target.user_id != user.user_id %}<input type="hidden" name="participant" value="{{ target.user_id }}">{% endif %}
+      <button class="btn btn-outline btn-compact" type="submit" data-testid="exercise-stop">Stop exercise</button>
+    </form>
+    {% else %}
+    <form method="post" action="{{ url('/lab/exercises/' ~ exercise.exercise_id ~ '/start') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if target.user_id != user.user_id %}<input type="hidden" name="participant" value="{{ target.user_id }}">{% endif %}
+      <button class="btn btn-teal btn-compact" type="submit" data-testid="exercise-start">{{ "Switch to this exercise" if other else "Select and run this exercise" }}</button>
+    </form>
+    {% endif %}
+  </div>
+</header>
+{% include "_lab_nav.html" %}
+
+<h2 class="section-title section-title--sheet exercise-title" data-testid="exercise-title">{{ exercise.title }}</h2>
+
+{% if saved == "started" %}<div class="notice notice-info" data-testid="exercise-saved"><p class="notice-title">{{ exercise.label }} is running. It applies to the next question you ask.</p></div>{% endif %}
+{% if saved == "control" %}<div class="notice notice-info" data-testid="exercise-saved"><p class="notice-title">Control run: same setup, faults off. Ask the same turns again to compare.</p></div>{% endif %}
+{% if saved == "stopped" %}<div class="notice notice-info" data-testid="exercise-saved"><p class="notice-title">Exercise stopped. The workspace is back to live{% if sf %} with no faults switched on{% endif %}.</p></div>{% endif %}
+{% if saved == "applied-all" %}<div class="notice notice-info" data-testid="exercise-saved"><p class="notice-title">{{ exercise.label }} is on for every participant login.</p></div>{% endif %}
+{% if saved == "reset-all" %}<div class="notice notice-info" data-testid="exercise-saved"><p class="notice-title">Every participant workspace is back to the healthy baseline.</p></div>{% endif %}
+{% if other %}<div class="notice notice-warn" data-testid="exercise-other"><p class="notice-title">{{ other.label }} {{ other.title }} is running now. Switching replaces it.</p></div>{% endif %}
+
+{% macro question_rows(items) %}
+  <table class="table table--compact seed-table">
+    <tbody>
+      {% for label, text in items %}
+      <tr>
+        <td class="mono strong">{{ label }}</td>
+        <td><div class="seed-text" title="{{ text }}">{{ text }}</div></td>
+        <td><a class="btn btn-outline btn-compact" href="{{ url('/assistant') }}?q={{ text | urlencode }}" data-testid="exercise-ask-{{ label }}">Ask in Assistant</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endmacro %}
+
+{% macro conversation(title, template, turns, key) %}
+{# A conversation script: T1 starts a new conversation; later turns are asked in the same
+   conversation, and the Assistant offers them as buttons under the question box. #}
+<section class="card card--table" data-testid="exercise-turns-{{ key }}">
+  <div class="card-head"><h2 class="card-title">{{ title }}</h2><span class="muted">one conversation, one turn at a time</span></div>
+  {% if template %}
+  <form class="exercise-template" method="get" action="{{ url('/assistant') }}" data-testid="exercise-template-form">
+    <label class="field-label" for="exercise-template-{{ key }}">{{ key }}-T1 · edit the text if you like, then send it</label>
+    <textarea class="field exercise-template-box" id="exercise-template-{{ key }}" name="q" rows="7" data-testid="exercise-template">{{ template }}</textarea>
+    <div class="form-actions form-actions--split"><button class="btn btn-teal btn-compact" type="submit" data-testid="exercise-template-send">Send to Assistant (new conversation)</button></div>
+  </form>
+  {% endif %}
+  <table class="table table--compact seed-table">
+    <tbody>
+      {% for t in turns %}
+      {% if not (loop.first and template) %}
+      <tr>
+        <td class="mono strong">{{ key }}-{{ t.label }}</td>
+        <td><div class="seed-text" title="{{ t.text }}">{{ t.text }}</div></td>
+        <td>{% if loop.first %}<a class="btn btn-outline btn-compact" href="{{ url('/assistant') }}?q={{ t.text | urlencode }}" data-testid="exercise-ask-{{ key }}-{{ t.label }}">Start in Assistant</a>{% else %}<span class="muted small">then in the same conversation</span>{% endif %}</td>
+      </tr>
+      {% endif %}
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endmacro %}
+
+{% if exercise.parts %}
+{# Every part is labelled the same way on this page, in the Assistant and in the banner:
+   "Part A · CTX-01". Participants see the fault code only; the trainer also sees what the
+   part is about and its setup (Seeded Defects Note O7). #}
+{% macro part_label(part) %}Part {{ part.letter }}{% if show_faults() %} · {{ part.fault_codes | join(", ") }}{% endif %}{% if user.is_team_lead %} · {{ part.title }}{% endif %}{% endmacro %}
+{# whole_pack (HO-3.5.1): the exercise's own Select and run / Stop switch the whole pack on
+   and off; the part ticks only show or hide the seed cards below. #}
+{% set on = exercise.part_letters() if exercise.whole_pack or not running else ctx.parts %}
+<section class="card card--table exercise-parts" data-testid="exercise-parts">
+  <form method="post" action="{{ url('/lab/exercises/' ~ exercise.exercise_id ~ '/start') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if not participants and for_other %}<input type="hidden" name="participant" value="{{ target.user_id }}">{% endif %}
+    <div class="card-head">
+      <h2 class="card-title">Parts</h2>
+      <label class="small"><input type="checkbox" data-select-all checked data-testid="parts-select-all"> {% if exercise.whole_pack %}Show all{% else %}Select all{% if sf %} (full pack){% endif %}{% endif %}</label>
+    </div>
+    <table class="table table--compact">
+      <thead><tr><th></th><th>Part</th>{% if trainer_view %}<th>Setup</th>{% endif %}<th>Seeds</th></tr></thead>
+      <tbody>
+        {% for part in exercise.parts %}
+        <tr data-testid="part-{{ part.letter }}">
+          <td><input type="checkbox" name="parts" value="{{ part.letter }}" id="part-{{ part.letter }}"{% if part.letter in on %} checked{% endif %} data-part data-testid="part-check-{{ part.letter }}"></td>
+          <td><label class="strong" for="part-{{ part.letter }}" data-testid="part-label-{{ part.letter }}">{{ part_label(part) }}</label></td>
+          {% if trainer_view %}<td class="mono small muted">{% for k, v in part.overrides.items() %}{{ k }}={{ v }} {% else %}—{% endfor %}</td>{% endif %}
+          <td class="small mono">{% for q in (part.questions or part.turns) %}{{ part.letter }}-{{ q.label }}{% if not loop.last %}{{ ", " if part.questions else " → " }}{% endif %}{% endfor %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if exercise.whole_pack %}
+    <p class="muted small" data-testid="parts-show-only">Tick a part to show its seeds below. Select and run this exercise (above) switches the exercise on; Stop exercise switches it off.</p>
+    {% else %}
+    <div class="exercise-parts-actions">
+      {% if participants %}
+      <label class="small" for="parts-participant">Workspace of</label>
+      <select class="field select" id="parts-participant" name="participant" data-testid="parts-participant">
+        {% for p in participants %}<option value="{{ p.user_id }}"{% if p.user_id == target.user_id %} selected{% endif %}>{{ p.display_name }} ({{ p.username }})</option>{% endfor %}
+      </select>
+      {% endif %}
+      <button class="btn btn-teal btn-compact" type="submit" data-parts-submit data-testid="parts-start">Select and run these parts</button>
+      {% if trainer_view %}<button class="btn btn-outline btn-compact" type="submit" data-parts-submit formaction="{{ url('/lab/exercises/' ~ exercise.exercise_id ~ '/control') }}" data-testid="parts-control">Control run for these parts</button>{% endif %}
+      <span class="muted small" data-parts-none hidden>Tick at least one part.</span>
+    </div>
+    {% endif %}
+  </form>
+</section>
+
+{# One card per part; only the ticked parts are shown (the running parts when it runs). #}
+{% for part in exercise.parts %}
+<div data-part-card="{{ part.letter }}"{% if part.letter not in on %} hidden{% endif %}>
+  {% if part.questions %}
+  <section class="card card--table" data-testid="exercise-questions-{{ part.letter }}">
+    <div class="card-head"><h2 class="card-title">{{ part_label(part) }}</h2></div>
+    {% set rows = [] %}{% for q in part.questions %}{% set _ = rows.append((part.letter ~ "-" ~ q.label, q.text | my_ids)) %}{% endfor %}
+    {{ question_rows(rows) }}
+  </section>
+  {% endif %}
+  {% if part.turns %}{{ conversation(part_label(part), part.template, part.turns, part.letter) }}{% endif %}
+</div>
+{% endfor %}
+{% else %}
+{# HO-1.2.1 and HO-5.5.1 show their questions with the KB tools; HO-4.5.1 / HO-6.5.1 have their own sample tables. #}
+{% if exercise.questions and exercise.exercise_id not in ("HO-1.2.1", "HO-4.5.1", "HO-6.5.1") %}
+<section class="card card--table" data-testid="exercise-questions">
+  <div class="card-head"><h2 class="card-title">Seed questions</h2></div>
+  {% set rows = [] %}{% for q in exercise.questions %}{% set _ = rows.append((q.label, q.text | my_ids)) %}{% endfor %}
+  {{ question_rows(rows) }}
+</section>
+{% endif %}
+{% endif %}
+
+{% if exercise.links %}
+<div class="form-actions form-actions--split">
+  {% for label, path in exercise.links %}<a class="btn btn-outline btn-compact" href="{{ url(path) }}">{{ label }}</a>{% endfor %}
+</div>
+{% endif %}
+
+{% if exercise.exercise_id == "HO-1.2.1" %}
+<div id="ho121-workbench" data-testid="ho121-workbench">
+  <h2 class="section-title section-title--sheet">Workbench</h2>
+  {% if not running %}
+  <p class="notice notice-warn" data-testid="ho121-need-start">Select and run this exercise first{% if sf %} so pack ING-03 is on{% endif %}, then build and retrieve below.</p>
+  {% endif %}
+  {% include "_kb_tools.html" %}
+</div>
+{% endif %}
+
+{% if exercise.exercise_id == "HO-5.5.1" %}
+{% include "_exercise_ho_551.html" %}
+{% endif %}
+
+{% if exercise.exercise_id == "HO-5.5.2" %}
+{% include "_exercise_ho_552.html" %}
+{% endif %}
+
+{% if exercise.exercise_id == "HO-4.5.1" %}
+{% include "_exercise_ho_451.html" %}
+{% endif %}
+
+{% if exercise.exercise_id == "HO-6.5.1" %}
+{% include "_exercise_ho_651.html" %}
+{% endif %}
+
+{% if exercise.exercise_id == "HO-6.5.2" %}
+{% include "_exercise_ho_652.html" %}
+{% endif %}
+
+{% if exercise.exercise_id == "HO-6.5.3" %}
+{% include "_exercise_ho_653.html" %}
+{% endif %}
+
+{% if exercise.exercise_id == "HO-6.5.4" %}
+{% include "_exercise_ho_654.html" %}
+{% endif %}
+
+{% if exercise.exercise_id == "HO-7.5.1" %}
+{% include "_exercise_ho_751.html" %}
+{% endif %}
+
+{% if exercise.exercise_id == "HO-8.3.1" %}
+{% include "_exercise_ho_831.html" %}
+{% endif %}
+
+{# Trainer: apply this exercise (or reset) for every participant login. #}
+{% if trainer_view %}
+<section class="card" data-testid="exercise-trainer-bulk">
+  <div class="card-head"><h2 class="card-title">Trainer · all participants</h2><span class="muted">before / after the session</span></div>
+  <p class="small">Apply this exercise setup to every participant login, or reset every workspace to the healthy baseline.</p>
+  <div class="form-actions form-actions--split">
+    <form method="post" action="{{ url('/lab/exercises/' ~ exercise.exercise_id ~ '/apply-all') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn-teal btn-compact" type="submit" data-testid="exercise-apply-all">Apply to all participants</button>
+    </form>
+    <form method="post" action="{{ url('/lab/exercises/' ~ exercise.exercise_id ~ '/reset-all') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn-outline btn-compact" type="submit" data-testid="exercise-reset-all">Reset all to healthy baseline</button>
+    </form>
+  </div>
+</section>
+{% endif %}
+<script>
+  // Parts table: "Select all" ticks every part; only the ticked parts' cards are shown.
+  (function () {
+    var all = document.querySelector("[data-select-all]");
+    if (!all) { return; }
+    var parts = Array.prototype.slice.call(document.querySelectorAll("[data-part]"));
+    var submits = document.querySelectorAll("[data-parts-submit]");
+    var none = document.querySelector("[data-parts-none]");
+    function sync() {
+      var any = false;
+      parts.forEach(function (p) {
+        var card = document.querySelector('[data-part-card="' + p.value + '"]');
+        if (card) { card.hidden = !p.checked; }
+        any = any || p.checked;
+      });
+      all.checked = parts.every(function (p) { return p.checked; });
+      submits.forEach(function (b) { b.disabled = !any; });
+      if (none) { none.hidden = any; }
+    }
+    all.addEventListener("change", function () { parts.forEach(function (p) { p.checked = all.checked; }); sync(); });
+    parts.forEach(function (p) { p.addEventListener("change", sync); });
+    sync();
+  })();
+  // Forms marked data-keep-scroll="<testid>" reload the page (form post). Keep the reader
+  // where they were: remember the scroll spot on submit, put the page back there after the
+  // reload, then glide to the named section. Instant for users who ask for reduced motion.
+  (function () {
+    var KEY = "keep-scroll"; // one key: the post answers on a different path (…/retrieve)
+    document.addEventListener("submit", function (e) {
+      var f = e.target;
+      if (!f || !f.dataset || !f.dataset.keepScroll) { return; }
+      try { sessionStorage.setItem(KEY, JSON.stringify({ y: window.scrollY, to: f.dataset.keepScroll, at: Date.now() })); } catch (err) {}
+    });
+    var saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(KEY) || "null"); sessionStorage.removeItem(KEY); } catch (err) {}
+    if (!saved || Date.now() - saved.at > 60000) { return; }
+    if ("scrollRestoration" in history) { history.scrollRestoration = "manual"; }
+    window.scrollTo(0, saved.y || 0);
+    var el = document.querySelector('[data-testid="' + saved.to + '"]');
+    if (!el) { return; }
+    var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    requestAnimationFrame(function () {
+      el.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+    });
+  })();
+</script>
+{% endblock %}

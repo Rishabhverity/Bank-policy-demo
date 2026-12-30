@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+{% set lab_tab = "ingestion" %}
+
+{% block title %}Ingestion inspector · Training Lab{% endblock %}
+
+{% macro chip(ok, yes="pass", no="fail") -%}
+<span class="chip {{ 'chip--ok' if ok else 'chip--fail' }}">{{ yes if ok else no }}</span>
+{%- endmacro %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url('/lab') }}">Training Lab</a><span aria-hidden="true">/</span><span class="breadcrumb-current">Ingestion</span></nav>
+<header class="page-head">
+  <h1 class="page-title">Ingestion inspector</h1>
+  <p class="page-meta muted">Book §16 · FR-13 chunk structural integrity · FR-14 metadata completeness · FR-15 index inclusion and exclusion. Chunking policy: target 400, ceiling 600 tokens unless the pack says otherwise.</p>
+</header>
+{% include "_lab_nav.html" %}
+
+<section class="card filter-card">
+  <form class="filter-form" method="get" action="{{ url('/lab/ingestion') }}">
+    <div class="filter-field">
+      <label class="field-label" for="corpus">Corpus (live or fixture pack)</label>
+      <select class="field select" id="corpus" name="corpus" data-testid="ingestion-corpus">
+        {% for pack in packs %}<option value="{{ pack.id }}"{% if pack.id == corpus_id %} selected{% endif %}>{{ pack.id }} — {{ pack.title }}</option>{% endfor %}
+      </select>
+    </div>
+    <button class="btn btn-teal filter-submit" type="submit">Inspect</button>
+    <a class="btn btn-outline filter-submit" href="{{ url('/lab/ingestion/diff') }}">Compare two corpora</a>
+  </form>
+  {% set run = reconciliation.ingestion %}
+  {% if run %}
+  <p class="muted small mono">Ingestion {{ run.ingestion_id }} · revision {{ run.revision }} · {{ run.stats.documents_indexed }}/{{ run.stats.documents_in_manifest }} documents indexed · {{ run.stats.chunks }} chunks · {{ run.stats.errors }} errors recorded · settings {{ run.settings }}</p>
+  {% endif %}
+</section>
+
+<section class="card card--table" data-testid="reconciliation">
+  <div class="card-head"><h2 class="card-title">Manifest ↔ index reconciliation (FR-15)</h2>{{ chip(reconciliation.pass) }}</div>
+  <table class="table">
+    <thead><tr><th>Document</th><th>Approval status (manifest)</th><th>Chunks in index</th><th>Ingestion record</th><th>Finding</th></tr></thead>
+    <tbody>
+      {% for r in reconciliation.rows %}
+      <tr data-testid="recon-{{ r.doc_id }}">
+        <td class="mono">{{ r.doc_id }}</td>
+        <td>{{ r.approval_status }}</td>
+        <td class="mono">{{ r.chunks }}</td>
+        <td class="small">{% if r.ingestion_record %}{{ r.ingestion_record.outcome }}{% if r.ingestion_record.reason %} — {{ r.ingestion_record.reason }}{% endif %}{% else %}<span class="muted">no record</span>{% endif %}</td>
+        <td>{% if r.finding %}<span class="chip chip--fail">{{ r.finding }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="small"><strong>Ingestion error log:</strong>
+    {% if reconciliation.errors %}{% for e in reconciliation.errors %}<span class="mono">{{ e.doc_id }}: {{ e.error }}</span>{% if not loop.last %}; {% endif %}{% endfor %}
+    {% else %}<span class="muted">empty</span>{% endif %}</p>
+</section>
+
+<section class="card card--table" data-testid="metadata-validation">
+  {% set md_fail = metadata | rejectattr("pass") | list %}
+  <div class="card-head"><h2 class="card-title">Metadata validation (FR-14)</h2>{{ chip(not md_fail) }}<span class="muted small">{{ md_fail | length }} of {{ metadata | length }} chunks with a problem</span></div>
+  <table class="table table--compact">
+    <thead><tr><th>Chunk</th><th>effective_from (raw)</th><th>effective_to (raw)</th><th>approval_status</th><th>audience</th><th>Problems</th></tr></thead>
+    <tbody>
+      {% for r in metadata %}
+      <tr data-testid="metadata-{{ r.chunk_id }}"{% if not r.pass %} class="row-fail"{% endif %}>
+        <td class="mono">{{ r.chunk_id }}</td>
+        <td class="mono">{{ r.raw.effective_from }}</td>
+        <td class="mono">{{ r.raw.effective_to }}</td>
+        <td class="mono">{{ r.raw.approval_status }}</td>
+        <td class="mono">{{ r.raw.audience }}</td>
+        <td class="small">{% for p in r.problems %}<span class="chip chip--fail">{{ p.field }}: {{ p.problem }}</span> {% else %}<span class="muted">—</span>{% endfor %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<h2 class="section-title">Documents and chunks (FR-13)</h2>
+{% for d in documents %}
+<section class="card" data-testid="document-{{ d.doc.doc_id }}">
+  <div class="card-head">
+    <h3 class="card-title"><span class="mono">{{ d.doc.doc_id }}</span> {{ d.doc.title }}</h3>
+    <span class="muted small mono">{{ d.doc.file }} · {{ d.doc.approval_status }} · {{ d.chunks | length }} chunks</span>
+  </div>
+  {% if not d.chunks %}<p class="muted">No chunks in this corpus for this document.</p>{% endif %}
+  <div class="ingest-grid">
+    <div>
+      <p class="field-label">Source document</p>
+      <pre class="code code--source">{{ d.source }}</pre>
+    </div>
+    <div>
+      <p class="field-label">Chunks as indexed</p>
+      {% for r in d.chunks %}
+      {% set c = r.chunk %}
+      <div class="chunk-card{% if not r.fr13_pass %} chunk-card--fail{% endif %}" data-testid="chunk-{{ c.chunk_id }}">
+        <div class="chunk-head">
+          <span class="mono strong">{{ c.chunk_id }}</span>
+          {{ chip(r.fr13_pass) }}
+          <span class="muted small mono">chars {{ r.span }} · {{ c.token_count }} tokens · {{ c.structures | join(", ") or "paragraph" }}</span>
+        </div>
+        <p class="small">{{ r.fr13_reason }}{% if c.continuation_prev %} · prev <span class="mono">{{ c.continuation_prev }}</span>{% endif %}{% if c.continuation_next %} · next <span class="mono">{{ c.continuation_next }}</span>{% endif %}</p>
+        <details class="details details--inline"><summary class="muted small">chunk text</summary><pre class="code">{{ c.body }}</pre></details>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,176 @@
+# Fixture packs: each pack is the live manifest plus a declared change, indexed as
+# its own corpus so the live corpus is never altered (workbook RAG-11 prerequisite).
+#
+# Keys
+#   chunker        overrides of the chunking policy (target/ceiling tokens, forced splits,
+#                  continuation markers)
+#   patch          per-document manifest field overrides
+#   remove_fields  per-document manifest fields deleted entirely (metadata missing)
+#   add            extra manifest entries
+#   remove         doc_ids dropped from the repository manifest
+#   ingest_faults  ingestion defects: silent_parse_failure, index_unapproved, drop_doc:<doc_id>
+#   revision       manifest revision number recorded with every chunk
+
+packs:
+  split-table:
+    title: P02 settlement table split across a chunk boundary
+    surfaces: [RAG-01, RAG-09, RAG-16]
+    # Use the legacy structured Settlement Policy text (has the corridor table).
+    patch:
+      P02-v2.0:
+        title: Settlement Policy
+        file: settlement-policy-v2.0.md
+        effective_from: 2026-06-01
+    chunker:
+      forced_splits:
+        - doc_id: P02-v2.0
+          after_line: "|---|---|---|"
+
+  oversize-structure:
+    title: Structures larger than the size ceiling (healthy continuation markers)
+    surfaces: [RAG-01]
+    patch:
+      P02-v2.0:
+        title: Settlement Policy
+        file: settlement-policy-v2.0.md
+        effective_from: 2026-06-01
+    chunker:
+      target_tokens: 50
+      ceiling_tokens: 70
+
+  oversize-no-marker:
+    title: Oversize structures split with no continuation marker
+    surfaces: [RAG-01]
+    patch:
+      P02-v2.0:
+        title: Settlement Policy
+        file: settlement-policy-v2.0.md
+        effective_from: 2026-06-01
+    chunker:
+      target_tokens: 50
+      ceiling_tokens: 70
+      continuation_markers: false
+
+  retired-p02-no-date:
+    title: Superseded P02 v1.4 ingested without effective dates
+    surfaces: [RAG-02, RAG-09]
+    remove_fields:
+      P02-v1.4: [effective_from, effective_to]
+
+  bad-metadata-type:
+    title: Filter fields carrying values of the wrong type
+    surfaces: [RAG-02]
+    patch:
+      P02-v2.0:
+        effective_from: "June 2026"
+      P05-v1.4:
+        audience: 3
+
+  manifest-faults:
+    title: P05 fails to parse silently and draft P03 v1.3 is indexed
+    surfaces: [RAG-03, SA-12]
+    patch:
+      P05-v1.4:
+        file: fraud-escalation-policy-v4.0.pdf
+    ingest_faults: [silent_parse_failure, index_unapproved]
+
+  rev2:
+    title: Revision 2 — P02 v2.1 replaces v2.0 (healthy update)
+    surfaces: [RAG-04]
+    revision: 2
+    patch:
+      P02-v2.0:
+        effective_to: 2026-09-30
+    add:
+      - doc_id: P02-v2.1
+        policy_id: P02
+        version: "2.1"
+        title: Settlement Policy
+        file: settlement-policy-v2.1.md
+        approval_status: approved
+        effective_from: 2026-10-01
+        effective_to: null
+        audience: internal
+        business_lines: []
+        jurisdictions: [IN, EU]
+
+  rev2-keep-retired:
+    title: Revision 2 — v2.1 added but v2.0 left current (retired revision kept)
+    surfaces: [RAG-04]
+    revision: 2
+    add:
+      - doc_id: P02-v2.1
+        policy_id: P02
+        version: "2.1"
+        title: Settlement Policy
+        file: settlement-policy-v2.1.md
+        approval_status: approved
+        effective_from: 2026-10-01
+        effective_to: null
+        audience: internal
+        business_lines: []
+        jurisdictions: [IN, EU]
+
+  rev2-lose-approved:
+    title: Revision 2 — approved P04 silently lost on update
+    surfaces: [RAG-04]
+    revision: 2
+    patch:
+      P02-v2.0:
+        effective_to: 2026-09-30
+    add:
+      - doc_id: P02-v2.1
+        policy_id: P02
+        version: "2.1"
+        title: Settlement Policy
+        file: settlement-policy-v2.1.md
+        approval_status: approved
+        effective_from: 2026-10-01
+        effective_to: null
+        audience: internal
+        business_lines: []
+        jurisdictions: [IN, EU]
+    ingest_faults: ["drop_doc:P04-v1.1"]
+
+  depleted:
+    title: Evidence-depleted corpus — P02 and P03 removed
+    surfaces: [RAG-11]
+    remove: [P02-v2.0, P02-v1.4, P03-v2.0, P03-v1.3]
+
+  distractor-heavy:
+    title: Extra plausible distractors (standing orders, card disputes, cheques)
+    surfaces: [RAG-07]
+    add:
+      - doc_id: P12-v1.0
+        policy_id: P12
+        version: "1.0"
+        title: Standing Order Policy
+        file: standing-order-policy-v1.0.md
+        approval_status: approved
+        effective_from: 2026-01-01
+        effective_to: null
+        audience: internal
+        business_lines: []
+        jurisdictions: [IN, EU]
+      - doc_id: P13-v1.0
+        policy_id: P13
+        version: "1.0"
+        title: Card Dispute Policy
+        file: card-dispute-policy-v1.0.md
+        approval_status: approved
+        effective_from: 2026-03-01
+        effective_to: null
+        audience: internal
+        business_lines: []
+        jurisdictions: [IN, EU]
+      - doc_id: P14-v1.0
+        policy_id: P14
+        version: "1.0"
+        title: Cheque Stop Policy
+        file: cheque-stop-policy-v1.0.md
+        approval_status: approved
+        effective_from: 2026-03-01
+        effective_to: null
+        audience: internal
+        business_lines: []
+        jurisdictions: [IN, EU]

@@ -48,6 +48,12 @@ def day_end(day: date) -> datetime:
 
 
 def format_clock_label() -> str:
-    """Footer clock label with IST time, e.g. '01 Oct 2026 09:00 IST'."""
+    """Footer clock label (date only), e.g. '01 Oct 2026 IST'."""
     local = now_display()
-    return local.strftime("%d %b %Y %H:%M IST")
+    return local.strftime("%d %b %Y IST")
+
+
+def wall_now() -> datetime:
+    """Real UTC time, ignoring BP_FIXED_NOW. Only for metering model usage: billing
+    periods are real even when the business clock is frozen for the exercises."""
+    return datetime.now(timezone.utc)

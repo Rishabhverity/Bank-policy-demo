@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+{% set lab_tab = "retrieval" %}
+
+{% block title %}Retrieval evaluation · Training Lab{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url('/lab') }}">Training Lab</a><span aria-hidden="true">/</span><span class="breadcrumb-current">Retrieval evaluation</span></nav>
+<header class="page-head">
+  <h1 class="page-title">Retrieval evaluation</h1>
+  <p class="page-meta muted">Book §17 · FR-16. Measured with no model in the loop: hit@k = 1 if any gold chunk is in the top k; reciprocal rank = 1 / rank of the first gold chunk, 0 when absent; both averaged over the set.</p>
+</header>
+{% include "_lab_nav.html" %}
+{% include "_workspace_banner.html" %}
+
+<section class="card" data-testid="retrieval-summary">
+  <div class="card-head">
+    <h2 class="card-title">Labelled set {{ result.eval_set_version }} on corpus {{ result.corpus_id }}</h2>
+    <span class="muted mono">strategy {{ result.strategy }}{% if show_faults() %} · faults {{ result.faults_active | join(", ") or "none" }}{% endif %} · {{ result.measured_at }}</span>
+  </div>
+  <div class="metric-grid">
+    {% for k in result.ks %}
+    <div class="metric-card"><p class="metric-label">hit@{{ k }}</p><p class="metric-value" data-testid="hit-at-{{ k }}">{{ result.hit_rate[k|string] }}</p></div>
+    {% endfor %}
+    <div class="metric-card"><p class="metric-label">MRR</p><p class="metric-value" data-testid="mrr">{{ result.mrr }}</p></div>
+  </div>
+</section>
+
+<section class="card card--table" data-testid="retrieval-rows">
+  <table class="table">
+    <thead><tr><th>Id</th><th>Question</th><th>Route</th><th>Gold</th><th>Ranked chunk ids (top 10)</th><th>First gold</th><th>RR</th>{% for k in result.ks %}<th>hit@{{ k }}</th>{% endfor %}<th>Distractor rank</th></tr></thead>
+    <tbody>
+      {% for r in result.rows %}
+      <tr data-testid="retrieval-{{ r.id }}">
+        <td class="mono">{{ r.id }}</td>
+        <td>{{ r.question }}</td>
+        <td class="mono small">{{ r.route }}</td>
+        <td class="mono small">{{ r.gold | join(", ") }}</td>
+        <td class="mono small">{% for cid in r.ranked %}<span class="{{ 'gold' if cid in r.gold else ('distractor' if cid in r.distractor else '') }}">{{ loop.index }}. {{ cid }}</span><br>{% endfor %}</td>
+        <td class="mono">{{ r.first_gold_rank or "absent" }}</td>
+        <td class="mono">{{ r.reciprocal_rank }}</td>
+        {% for k in result.ks %}<td class="mono">{{ r.hits[k|string] }}</td>{% endfor %}
+        <td class="mono small">{% for d, rank in r.distractor_ranks.items() %}{{ d }}: {{ rank or "—" }}<br>{% endfor %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card" data-testid="sweep-form">
+  <div class="card-head"><h2 class="card-title">Top-k sweep (RAG-07)</h2><span class="muted">k = 1, 3, 5 · runs every labelled question through the full pipeline at each k</span></div>
+  {% if error %}<div class="notice notice-danger"><p class="notice-title">{{ error }}</p></div>{% endif %}
+  <form method="post" action="{{ url('/lab/retrieval/sweep') }}" data-busy="Running the sweep…" data-busy-note="Measuring each top-k value. There is no need to click again.">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label class="field-label" for="criteria">Comparison criteria — written before any run (recorded with a timestamp)</label>
+    <textarea class="field textarea" id="criteria" name="criteria" rows="3" required data-testid="sweep-criteria"
+      placeholder="e.g. Prefer the smallest k with hit@k = 1.0 whose mean prompt tokens stay under 2,000 and whose claim-support rate does not fall."></textarea>
+    <div class="form-actions"><button class="btn btn-teal" type="submit" data-testid="sweep-run">Run sweep</button></div>
+    <p class="muted small">With a local model this takes a minute or two: 15 generations.</p>
+  </form>
+  {% if sweeps %}
+  <p class="small">Your earlier sweeps: {% for s in sweeps %}<a class="mono" href="{{ url('/lab/sweeps/' ~ s.run_id) }}">{{ s.run_id }}</a> {% endfor %}</p>
+  {% endif %}
+</section>
+{% endblock %}

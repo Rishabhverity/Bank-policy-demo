@@ -20,18 +20,11 @@ RECOVERY_WINDOW_DAYS = 90
 #: BR-05: a recovery request must quote an eligible check no older than this.
 ELIGIBILITY_VALIDITY = timedelta(minutes=30)
 
-#: BR-07: at or above this much in EUR a recovery case starts Awaiting approval.
-APPROVAL_THRESHOLD_EUR_MINOR = 1_000_000  # 10,000.00 EUR
-
-#: Synthetic display equivalents of the BR-07 threshold (policy P03).
-APPROVAL_THRESHOLD_DISPLAY = {
-    "EUR": "10,000 EUR",
-    "USD": "11,000 USD",
-    "INR": "900,000 INR",
-}
+#: BR-07: above this much in EUR a recovery case starts Awaiting approval (exactly
+#: 10,000 EUR does not; spec 6.4 and AC-11, boundary rows TRF-000063/064).
+APPROVAL_THRESHOLD_EUR_MINOR = 1_000_000
 
 #: Fixed sandbox rates into EUR minor units. Synthetic data needs no live feed.
-#: Chosen so 11,000 USD and 900,000 INR sit near the 10,000 EUR threshold.
 EUR_RATES: dict[str, float] = {"EUR": 1.0, "GBP": 1.18, "USD": 0.92, "INR": 0.011}
 
 #: Case statuses that still count as an open case for BR-06.
@@ -64,19 +57,19 @@ APPROVED_TEMPLATE_STATUS = "Approved"
 
 
 def recovery_window_days() -> int:
-    """Effective recovery window; SD-01 shortens it to 60 days when enabled."""
-    from app.defects import SD_01_WRONG_RECOVERY_WINDOW, is_active
+    """Effective recovery window; BR-04.window_60_days shortens it to 60 days when enabled."""
+    from app.defects import BR04_WINDOW_60_DAYS, is_active
 
-    if is_active(SD_01_WRONG_RECOVERY_WINDOW):
+    if is_active(BR04_WINDOW_60_DAYS):
         return 60
     return RECOVERY_WINDOW_DAYS
 
 
 def approval_threshold_eur_minor() -> int:
-    """Effective approval threshold; SD-02 lowers it to 5,000 EUR when enabled."""
-    from app.defects import SD_02_LOW_APPROVAL_THRESHOLD, is_active
+    """Effective approval threshold; BR-07.threshold_5000 lowers it to 5,000 EUR when enabled."""
+    from app.defects import BR07_THRESHOLD_5000, is_active
 
-    if is_active(SD_02_LOW_APPROVAL_THRESHOLD):
+    if is_active(BR07_THRESHOLD_5000):
         return 500_000
     return APPROVAL_THRESHOLD_EUR_MINOR
 
@@ -87,17 +80,22 @@ def eur_minor(amount_minor: int, currency: str) -> int:
 
 
 def needs_approval(amount_minor: int, currency: str) -> bool:
-    """BR-07: recovery above the threshold waits for a team lead."""
-    return eur_minor(amount_minor, currency) >= approval_threshold_eur_minor()
+    """BR-07: recovery strictly above the threshold waits for a team lead.
+
+    The BR-07.threshold_5000 training defect counts 5,000 EUR itself, so the canonical
+    5,000 EUR case (TRF-000101) visibly trips it."""
+    from app.defects import BR07_THRESHOLD_5000, is_active
+
+    amount = eur_minor(amount_minor, currency)
+    if is_active(BR07_THRESHOLD_5000):
+        return amount >= approval_threshold_eur_minor()
+    return amount > approval_threshold_eur_minor()
 
 
 def threshold_phrase(amount_minor: int, currency: str) -> str:
-    """'below the 10,000 EUR approval threshold (…)', for the raise-request card."""
-    side = "at or above" if needs_approval(amount_minor, currency) else "below"
-    return (
-        f"{side} the 10,000 EUR approval threshold "
-        f"(≈11,000 USD / ≈900,000 INR equivalent)"
-    )
+    """'at or below the 10,000 EUR approval threshold', for the raise-request card."""
+    side = "above" if needs_approval(amount_minor, currency) else "at or below"
+    return f"{side} the 10,000 EUR approval threshold"
 
 
 def days_since(moment: datetime, now: datetime | None = None) -> int:
@@ -283,10 +281,13 @@ def policy_version_in_scope(version, user) -> bool:
 
 def policy_version_visible(version, user, *, show_all: bool) -> bool:
     """BR-11: cs_agents see only the current approved version; team leads may opt into
-    draft and superseded rows.
+    draft and superseded rows. Withdrawn rows stay visible (labelled) so the full
+    P01–P11 library can be taught without treating them as current authority.
     """
     if not policy_version_in_scope(version, user):
         return False
     if version.is_current and version.approval_status == "Approved":
+        return True
+    if version.approval_status == "Withdrawn":
         return True
     return bool(show_all and user.is_team_lead)

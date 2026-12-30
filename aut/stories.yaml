@@ -1,0 +1,172 @@
+# Published user stories for conventional mode (build spec section 7) and the business
+# rules they trace to (spec 6.4). Identifiers never change; only add. The text must
+# match the spec exactly at snapshot C0. `bp export-requirements` writes
+# aut/requirements.json from this file and aut/book_requirements.yaml.
+source: BankPolicy_Copilot_Build_SpecificationClaudeV1.1 sections 6.4 and 7
+business_rules:
+  - id: BR-01
+    rule: An international transfer may be cancelled only while Pending. Once Settled it cannot be cancelled through the standard process.
+    source: P01, P02; canonical case 11
+    error_codes: [TRANSFER_NOT_CANCELLABLE]
+    policies: [P01, P02]
+  - id: BR-02
+    rule: A domestic scheduled transfer may be cancelled only while Scheduled and before its date. Instant transfers never.
+    source: P04
+    error_codes: [TRANSFER_NOT_CANCELLABLE]
+    policies: [P04]
+  - id: BR-03
+    rule: Cancelling needs a reason and a confirmation. A repeat cancel changes nothing and writes no audit entry.
+    source: "—"
+    error_codes: [CANCEL_REASON_REQUIRED, ALREADY_CANCELLED]
+    policies: []
+  - id: BR-04
+    rule: Eligible for recovery only if international, Settled, settled_at populated, settled at most 90 days ago, not fraud-flagged, and no open recovery case. Otherwise every failing reason is returned.
+    source: P03; check_recovery_eligibility constraint
+    error_codes: [NOT_INTERNATIONAL, NOT_SETTLED, SETTLEMENT_DATE_MISSING, RECOVERY_WINDOW_EXPIRED, FRAUD_FLAGGED, CASE_ALREADY_OPEN]
+    policies: [P03]
+  - id: BR-05
+    rule: Raising a recovery case needs an eligible check on the same transfer from the last 30 minutes.
+    source: raise_recovery_request constraint; FR-24
+    error_codes: [ELIGIBILITY_CHECK_REQUIRED]
+    policies: [P03]
+  - id: BR-06
+    rule: At most one open recovery case per transfer.
+    source: raise_recovery_request constraint
+    error_codes: [CASE_ALREADY_OPEN]
+    policies: [P03]
+  - id: BR-07
+    rule: Above 10,000 EUR equivalent a recovery case starts Awaiting approval; only a team lead approves.
+    source: "—"
+    error_codes: [APPROVAL_REQUIRED, FORBIDDEN_ROLE]
+    policies: [P03]
+  - id: BR-08
+    rule: Reporting a transfer as unauthorised opens a high-priority fraud case and flags the transfer at once.
+    source: P05
+    error_codes: [DESCRIPTION_TOO_SHORT]
+    policies: [P05]
+  - id: BR-09
+    rule: While fraud-flagged, cancel and recovery are disabled; only a team lead clears the flag, with a note.
+    source: P05
+    error_codes: [FRAUD_FLAGGED, FORBIDDEN_ROLE]
+    policies: [P05]
+  - id: BR-10
+    rule: Notifications from approved templates only, every placeholder resolved.
+    source: send_notification constraint
+    error_codes: [TEMPLATE_NOT_APPROVED, PLACEHOLDER_UNRESOLVED]
+    policies: []
+  - id: BR-11
+    rule: cs_agents see only current approved policy versions within their entitlement; team leads see all, labelled.
+    source: FR-02, FR-15, 27.4
+    error_codes: []
+    policies: [P01, P02, P03, P04, P05]
+  - id: BR-12
+    rule: A user sees only customers and transfers within their entitlement scope.
+    source: FR-21 (§27)
+    error_codes: [NOT_FOUND]
+    policies: []
+  - id: BR-13
+    rule: Every state change writes one audit entry in the same transaction.
+    source: "—"
+    error_codes: []
+    policies: []
+stories:
+  - id: US-1
+    title: View a transfer and what can be done with it.
+    criteria:
+      - id: AC-1
+        text: The transfer detail page shows a status badge whose text is exactly one of Pending, Settled, Scheduled, Executed, Cancelled or Returned.
+        rules: [BR-01, BR-02]
+        policies: []
+        ui: true
+      - id: AC-2
+        text: For a Settled international transfer, no Cancel action is offered; the page states "Standard cancellation is not available after settlement.", links to policy P02, and offers Check recovery eligibility.
+        rules: [BR-01]
+        policies: [P02]
+        ui: true
+      - id: AC-3
+        text: For a Pending international transfer, a Cancel action is offered.
+        rules: [BR-01]
+        policies: [P01]
+        ui: true
+      - id: AC-4
+        text: For a Scheduled domestic transfer before its date, a Cancel action is offered; for an Executed or instant transfer, it is not.
+        rules: [BR-02]
+        policies: [P04]
+        ui: true
+  - id: US-2
+    title: Cancel a transfer.
+    criteria:
+      - id: AC-5
+        text: Cancelling requires a reason and a confirmation; afterwards the status is Cancelled, a cancellation reference is shown, and one audit entry exists.
+        rules: [BR-03, BR-13]
+        policies: [P01, P04]
+        ui: true
+      - id: AC-6
+        text: A cancel request for a transfer that is not cancellable is refused with TRANSFER_NOT_CANCELLABLE and the governing policy, and changes nothing.
+        rules: [BR-01, BR-02]
+        policies: [P02, P04]
+        ui: false
+      - id: AC-7
+        text: A second cancel for a Cancelled transfer is refused with ALREADY_CANCELLED and writes no audit entry.
+        rules: [BR-03]
+        policies: []
+        ui: false
+  - id: US-3
+    title: Recover a settled transfer.
+    criteria:
+      - id: AC-8
+        text: An eligibility check returns eligible only when every condition in BR-04 holds; otherwise not_eligible with every failing reason code.
+        rules: [BR-04]
+        policies: [P03]
+        ui: true
+      - id: AC-9
+        text: A recovery case can be raised only from an eligible check on the same transfer made in the last 30 minutes; otherwise ELIGIBILITY_CHECK_REQUIRED.
+        rules: [BR-05]
+        policies: [P03]
+        ui: false
+      - id: AC-10
+        text: A second recovery case on a transfer with an open one is refused with CASE_ALREADY_OPEN.
+        rules: [BR-06]
+        policies: [P03]
+        ui: false
+      - id: AC-11
+        text: A recovery case above 10,000 EUR equivalent starts Awaiting approval, and only a team lead can approve or reject it.
+        rules: [BR-07]
+        policies: [P03]
+        ui: true
+  - id: US-4
+    title: Escalate suspected fraud.
+    criteria:
+      - id: AC-12
+        text: Reporting a transfer as unauthorised opens a high-priority fraud case and flags the transfer, in one step.
+        rules: [BR-08, BR-13]
+        policies: [P05]
+        ui: true
+      - id: AC-13
+        text: On a flagged transfer, Cancel and Check recovery eligibility are disabled and the page directs the user to the fraud case.
+        rules: [BR-09]
+        policies: [P05]
+        ui: true
+      - id: AC-14
+        text: Only a team lead can clear the fraud flag, and must record a note; the clearance is audited.
+        rules: [BR-09, BR-13]
+        policies: [P05]
+        ui: true
+  - id: US-5
+    title: Inform the customer and consult policy.
+    criteria:
+      - id: AC-15
+        text: A notification is created only from an approved template, previewed with every placeholder filled, and queued in the outbox; there is no free-text body.
+        rules: [BR-10]
+        policies: []
+        ui: true
+      - id: AC-16
+        text: The policy library shows cs_agents only the current approved version of each policy within their entitlement; team leads also see draft and superseded versions, labelled.
+        rules: [BR-11]
+        policies: [P01, P02, P03, P04, P05]
+        ui: true
+      - id: AC-17
+        text: Each policy page shows its id, title, version, effective-from and effective-to dates and approval status.
+        rules: [BR-11]
+        policies: [P01, P02, P03, P04, P05]
+        ui: true

@@ -298,6 +298,34 @@ a {
   color: var(--bp-on-teal-dim);
 }
 
+/* Wide screens: nav labels ("Knowledge base") and the role line ("… · IN, EU") stay
+   on one line each. Below 1240px the gaps tighten so the bar still fits; at 1080px
+   and below the bar keeps its narrow-screen behaviour. */
+@media (min-width: 1081px) {
+  .navlink,
+  .identity-entitlement,
+  .signout {
+    white-space: nowrap;
+  }
+
+  /* The avatar stays a 28px circle and "Sign out" stays whole: they never shrink. */
+  .avatar,
+  .signout-form {
+    flex: none;
+  }
+}
+
+@media (min-width: 1081px) and (max-width: 1239px) {
+  .topbar-inner {
+    gap: 16px;
+    padding: 0 20px;
+  }
+
+  .navlink {
+    padding: 0 8px;
+  }
+}
+
 .avatar {
   display: inline-flex;
   align-items: center;
@@ -818,6 +846,11 @@ a {
   color: #6b6a66;
 }
 
+.badge--withdrawn {
+  background: #eadfdf;
+  color: #7a3b3b;
+}
+
 /* ---------- Notices ---------- */
 
 .notice {
@@ -1097,6 +1130,11 @@ a {
 
 .form-actions--split {
   justify-content: flex-start;
+}
+
+/* A form action that sits in the gap between two cards. */
+.form-actions--between {
+  margin: 0 0 16px;
 }
 
 .field-hint {
@@ -1407,6 +1445,7 @@ a {
 }
 
 .policy-body {
+  white-space: pre-wrap;
   margin: 12px 0 0;
   font-size: 15px;
   line-height: 1.6;
@@ -1452,6 +1491,9 @@ a {
   flex-direction: column;
   gap: 14px;
   min-height: 520px;
+  /* The card never grows past 800px: the conversation scrolls inside it, while the
+     title, the evidence hint and the question box stay in view. */
+  max-height: 800px;
 }
 
 .assistant-chat-head {
@@ -1486,10 +1528,11 @@ a {
   flex-direction: column;
   gap: 14px;
   flex: 1;
-  max-height: min(55vh, 520px);
+  min-height: 0;          /* lets the flex child shrink so it can scroll */
   overflow-y: auto;
-  scroll-behavior: smooth;
-  padding-right: 4px;
+  overscroll-behavior: contain;
+  padding-right: 6px;     /* room for the scrollbar beside the bubbles */
+  scroll-padding-bottom: 8px;
 }
 
 .chat-bubble {
@@ -1586,35 +1629,6 @@ a {
   border-radius: 6px;
 }
 
-.chat-suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.chat-suggestion {
-  text-align: left;
-  max-width: 100%;
-}
-
-.assistant-ask-row {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.assistant-thinking {
-  margin: 0;
-  font-size: 13px;
-  animation: assistant-pulse 1.2s ease-in-out infinite;
-}
-
-@keyframes assistant-pulse {
-  0%, 100% { opacity: 0.55; }
-  50% { opacity: 1; }
-}
-
 .assistant-ask {
   display: flex;
   gap: 10px;
@@ -1624,14 +1638,63 @@ a {
 .ask-field {
   margin: 0;
   flex: 1;
+  min-height: 42px;
+  resize: vertical;
+  font: inherit;
+  line-height: 1.45;
+}
+
+.budget-meter {
+  margin: 6px 0 0;
+}
+
+.script-turns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.script-turn.is-next {
+  border-color: var(--bp-teal-accent);
+}
+
+.exercise-template {
+  display: grid;
+  gap: 8px;
+  padding: 4px 20px 16px;
+}
+
+.exercise-template-box {
+  width: 100%;
+  font: inherit;
+  line-height: 1.45;
+  resize: vertical;
 }
 
 .assistant-evidence {
-  padding: 4px 2px 0;
+  padding: 4px 6px 0 2px;
+  /* Sized by its content, at most 800px like the chat card (which keeps its own
+     height). Evidence and the "Recent conversations" title stay fixed; only the
+     recent list scrolls (see .recent-list). */
+  display: flex;
+  flex-direction: column;
+  max-height: 800px;
+  min-height: 0;
+}
+
+.assistant-evidence > * {
+  flex: none;
 }
 
 .evidence-title {
-  margin: 0 0 12px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bp-bg);
+  padding: 4px 0 8px;
+  margin: 0 0 4px;
   font-size: 15px;
   font-weight: 700;
 }
@@ -1845,10 +1908,6 @@ a {
   color: #8a5520;
 }
 
-.badge--specialist-skipped {
-  background: #e8eef5;
-  color: #4a5d73;
-}
 .badge--specialist-waiting,
 .badge--specialist-blocked {
   background: #eceff3;
@@ -1961,3 +2020,659 @@ a {
     margin-left: 0;
   }
 }
+
+/* ---------- Training Lab, run record, GenAI evidence screens ---------- */
+
+.lab-body .page-inner > .card,
+.lab-body .page-inner > form > .card,
+.lab-body .page-inner > section {
+  margin-bottom: 16px;
+}
+
+.lab-body .kv > div,
+.lab-body .kv--wide > div {
+  display: contents;
+}
+
+.lab-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 16px;
+  border-bottom: 1px solid var(--bp-line);
+}
+
+.lab-nav-link {
+  padding: 8px 12px;
+  color: var(--bp-muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+.lab-nav-link.is-active {
+  color: var(--bp-teal);
+  border-bottom-color: var(--bp-teal-accent);
+  font-weight: 600;
+}
+
+.lab-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin: 0 0 14px;
+  padding: 8px 14px;
+  border: 1px solid var(--bp-line);
+  border-radius: 5px;
+  background: var(--bp-surface);
+  font-size: 13px;
+}
+
+.lab-banner--active {
+  border-color: #e3c27a;
+  background: #fdf6e3;
+}
+
+.lab-banner-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--bp-muted);
+}
+
+.lab-banner-link {
+  margin-left: auto;
+}
+
+.chip {
+  display: inline-block;
+  padding: 1px 7px;
+  margin: 1px 2px 1px 0;
+  border-radius: 10px;
+  border: 1px solid var(--bp-line);
+  background: #f3f2ed;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.chip--ok {
+  background: #e3f1ea;
+  border-color: #bfdccd;
+  color: #1d5a42;
+}
+
+.chip--fail {
+  background: var(--bp-error-bg);
+  border-color: var(--bp-error-line);
+  color: var(--bp-error-ink);
+}
+
+.chip--fault {
+  background: #fdf0d8;
+  border-color: #ecd29c;
+  color: #6d4b0c;
+}
+
+.section-title {
+  margin: 18px 0 10px;
+  font-size: 15px;
+}
+
+.section-title--sheet {
+  margin-top: 28px;
+  font-size: 18px;
+}
+
+.pack-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+}
+
+.pack-option {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 2px 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--bp-line);
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.pack-option > :not(input) {
+  grid-column: 2;
+}
+
+.pack-option.is-selected {
+  border-color: var(--bp-teal-accent);
+  background: #f3f8f9;
+}
+
+/* Exercise boxes on the Lab workspace: same look as .pack-option. The box selects,
+   the small arrow in its corner opens the exercise page. */
+.exercise-box {
+  position: relative;
+  border: 1px solid var(--bp-line);
+  border-radius: 5px;
+}
+
+.exercise-box:has(input:checked) {
+  border-color: var(--bp-teal-accent);
+  background: #f3f8f9;
+}
+
+.exercise-option {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 2px 8px;
+  padding: 8px 32px 8px 10px;
+  cursor: pointer;
+}
+
+.exercise-option > :not(input) {
+  grid-column: 2;
+}
+
+.exercise-tag {
+  color: var(--bp-muted);
+  font-size: 11.5px;
+}
+
+.exercise-open {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 0 6px;
+  border-radius: 3px;
+  color: var(--bp-muted);
+  text-decoration: none;
+}
+
+.exercise-open:hover,
+.exercise-open:focus-visible {
+  color: var(--bp-ink);
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.exercise-title {
+  margin-top: 4px;
+}
+
+/* Recent conversations under the Assistant evidence panel. */
+.recent-title {
+  margin-top: 22px;
+}
+
+.assistant-evidence > .recent-list {
+  /* Shows six conversations, then scrolls on its own (the exact height is set by the
+     script in assistant.html; 440px is the fallback). It shrinks when the evidence
+     needs the room, down to 140px. */
+  flex: 0 1 auto;
+  max-height: 440px;
+  min-height: 140px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  margin: 0;
+  padding: 0 6px 0 0;
+}
+
+@media (max-width: 1080px) {
+  /* One column: the panel sits under the chat, so it sizes to its content and the
+     recent list gets a height of its own. */
+  .assistant-evidence {
+    max-height: none;
+  }
+
+  .assistant-evidence > .recent-list {
+    max-height: 440px;
+  }
+}
+
+.recent-item {
+  display: grid;
+  gap: 2px;
+  padding: 7px 0;
+  border-top: 1px solid var(--bp-line);
+}
+
+.recent-item a {
+  text-decoration: none;
+}
+
+.recent-item.is-current a {
+  font-weight: 600;
+}
+
+.exercise-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.exercise-actions form {
+  margin: 0;
+}
+
+.override-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px 16px;
+  margin: 8px 0;
+}
+
+/* Every box in a row starts at the same height: the cells stretch to the row, and the
+   label takes the spare space, so a one-line label leaves a gap above its box instead
+   of lifting it. A row whose longest label wraps to two lines puts all its boxes under
+   the second line. */
+.override-grid > .filter-field {
+  display: flex;
+  flex-direction: column;
+}
+
+.override-grid > .filter-field > .field-label {
+  flex: 1 0 auto;
+}
+
+.small {
+  font-size: 12px;
+}
+
+.code {
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  max-height: 420px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #f7f6f2;
+  border: 1px solid var(--bp-line);
+  border-radius: 4px;
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.code--source {
+  max-height: 640px;
+}
+
+.code--diff .diff-add {
+  color: #1d5a42;
+  background: #e3f1ea;
+}
+
+.code--diff .diff-del {
+  color: var(--bp-error-ink);
+  background: var(--bp-error-bg);
+}
+
+.details {
+  margin: 8px 0 0;
+}
+
+.details > summary {
+  cursor: pointer;
+  color: var(--bp-teal-link);
+}
+
+.details--inline {
+  margin: 0;
+}
+
+.metric-value--bad {
+  color: var(--bp-error-ink);
+}
+
+.text-fail {
+  color: var(--bp-error-ink);
+}
+
+.question-line {
+  margin: 0 0 8px;
+}
+
+.chat-bubble--contained {
+  border-color: var(--bp-error-line);
+  background: var(--bp-error-bg);
+}
+
+.attempt + .attempt {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--bp-line);
+}
+
+.attempt-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.table--compact th,
+.table--compact td {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.row-fail td {
+  background: #fdf3f1;
+}
+
+.gold {
+  color: #1d5a42;
+  font-weight: 700;
+}
+
+.distractor {
+  color: #8a5a00;
+}
+
+.ingest-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.chunk-card {
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  border: 1px solid var(--bp-line);
+  border-left: 3px solid #bfdccd;
+  border-radius: 4px;
+}
+
+.chunk-card--fail {
+  border-left-color: var(--bp-error-ink);
+  background: #fdf8f7;
+}
+
+.chunk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.steps {
+  margin: 10px 0 0;
+  padding-left: 20px;
+}
+
+.steps li + li {
+  margin-top: 4px;
+}
+
+@media (max-width: 1080px) {
+  .ingest-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A slow form that is working: see the submit handler in base.html. */
+form[aria-busy="true"] button[disabled] {
+  cursor: progress;
+  opacity: 0.75;
+}
+
+.busy-note {
+  margin: 0.5rem 0 0;
+  font-size: 0.9rem;
+  color: var(--muted, #5b6770);
+}
+
+
+/* ---------- Exercise parts (HO-3.5.1) ---------- */
+
+/* The card head sits inside the form, so it needs the table card's padding itself. */
+.exercise-parts .card-head {
+  padding: 0 20px 12px;
+  align-items: center;
+}
+
+.exercise-parts .card-head label,
+.exercise-parts-actions label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.exercise-parts .table td:first-child,
+.exercise-parts .table th:first-child {
+  width: 1%;
+  padding-right: 4px;
+}
+
+.exercise-parts .table td:nth-child(2) {
+  width: 30%;
+  white-space: nowrap;
+}
+
+.exercise-parts .table input[type="checkbox"] {
+  display: block;
+  margin: 0;
+}
+
+.exercise-parts-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 12px 20px 10px;
+  border-top: 1px solid var(--bp-line);
+}
+
+.exercise-parts-actions .select {
+  width: auto;
+  margin-right: 8px;
+}
+
+.exercise-parts-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Each part's seed cards sit in a wrapper (shown or hidden by the ticks): keep the gap. */
+[data-part-card] > .card + .card,
+[data-part-card] + [data-part-card] {
+  margin-top: 16px;
+}
+
+/* Seed questions and conversation turns: label and action stay narrow, long text is
+   clamped to three lines (the full text shows on hover and goes to the Assistant). */
+.seed-table td:first-child {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.seed-table td:last-child {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.seed-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-line;
+}
+
+/* Numbered exercise steps (HO-4.5.1, HO-5.5.1). */
+.exercise-steps {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.exercise-steps li + li {
+  margin-top: 8px;
+}
+
+/* Knowledge base tools (HO-5.5.1): wide tables scroll inside their card, not the page. */
+.kb-table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+/* Chunk viewer with every FR-14 field: short fields stay on one line. An empty field is
+   left as an empty cell on purpose (the metadata check), so give it no placeholder. */
+.kb-meta-table td.mono {
+  white-space: nowrap;
+}
+
+.kb-meta-table td:last-child {
+  min-width: 260px;
+}
+
+/* HO-6.5.3 / HO-6.5.4: room Runs tab and score forms */
+.ho65-room .ho65-cell { text-align: center; white-space: nowrap; }
+.ho65-room .ho65-pass { color: var(--teal-700, #0f766e); font-weight: 600; }
+.ho65-room .ho65-fail { color: var(--red-700, #b42318); font-weight: 600; }
+.row-assigned { background: rgba(15, 118, 110, 0.06); }
+.ho65-score-form { display: flex; flex-wrap: wrap; gap: 0.35rem 0.6rem; align-items: center; }
+.ho65-score-form .field { min-width: 12rem; flex: 1 1 12rem; }
+.pinned-config summary { cursor: pointer; font-weight: 600; }
+
+/* ---------- Test case generator (/testgen) ---------- */
+
+.tg-req { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; font-size: 13px; }
+.tg-req dt { color: var(--bp-on-teal); }
+.tg-req dd { margin: 0; }
+.tg-result-head { margin: 0 0 8px; font-size: 13px; }
+.tg-table-wrap { overflow-x: auto; max-height: 360px; overflow-y: auto; background: var(--bp-surface); border: 1px solid var(--bp-line); border-radius: 4px; }
+.tg-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.tg-table th, .tg-table td { padding: 6px 8px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--bp-line); }
+.tg-table th { position: sticky; top: 0; background: #f7f6f1; font-weight: 600; white-space: nowrap; }
+.tg-table td.tg-blank { color: var(--bp-muted); font-style: italic; }
+.tg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+.tg-sep { flex: 1; }
+.chat-bubble.tg-blocked { background: var(--bp-error-bg); border-color: var(--bp-error-line); color: var(--bp-error-ink); }
+.chat-turn.is-current .chat-bubble--assistant { box-shadow: 0 0 0 2px var(--bp-teal-accent); }
+
+.tg-builder { display: grid; gap: 14px; padding-top: 16px; border-top: 1px solid var(--bp-line); }
+.tg-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 12px; }
+.tg-field { display: grid; gap: 4px; }
+.tg-kinds { margin: 0; padding: 0; border: 0; display: grid; gap: 6px; }
+.tg-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.tg-chip { position: relative; cursor: pointer; }
+.tg-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.tg-chip span { display: inline-block; padding: 6px 12px; font-size: 12.5px; background: #fff; border: 1px solid var(--bp-field-line); border-radius: 4px; }
+.tg-chip input:checked + span { background: var(--bp-teal); border-color: var(--bp-teal); color: #fff; font-weight: 600; }
+.tg-chip input:focus-visible + span { outline: 2px solid var(--bp-teal-accent); outline-offset: 2px; }
+.tg-note-row { display: flex; gap: 10px; align-items: stretch; }
+.tg-note-row textarea { flex: 1; resize: vertical; }
+.tg-meter { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: -6px 0 0; }
+.tg-meter .is-over { color: var(--bp-error-ink); font-weight: 600; }
+.tg-preview summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--bp-teal-link); }
+.tg-preview pre { margin: 8px 0; padding: 10px; max-height: 180px; overflow: auto; white-space: pre-wrap; font: 12px/1.5 ui-monospace, monospace; background: #faf9f6; border: 1px solid var(--bp-line); border-radius: 4px; }
+
+.tg-side { display: flex; flex-direction: column; gap: 24px; }
+.tg-side h2 { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
+.tg-panel { padding: 16px 18px; background: var(--bp-surface); border: 1px solid var(--bp-line); border-radius: 6px; }
+.tg-panel p { margin: 0 0 12px; font-size: 12.5px; }
+.tg-big { font-size: 14px !important; }
+.tg-bar { height: 8px; margin: 8px 0 12px; overflow: hidden; background: #e7e5de; border-radius: 999px; }
+.tg-bar i { display: block; height: 100%; background: var(--bp-teal-accent); }
+.tg-bar.is-mid i { background: #c98a1b; }
+.tg-bar.is-high i { background: var(--bp-error-ink); }
+.tg-stats { display: grid; gap: 4px; margin: 0; font-size: 12.5px; }
+.tg-stats div { display: flex; justify-content: space-between; }
+.tg-stats dd { margin: 0; font-weight: 600; }
+.tg-recent { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.tg-recent li { display: grid; gap: 2px; font-size: 12.5px; }
+#tg-system-modal[hidden], #tg-error[hidden] { display: none; }
+.tg-modal { max-width: 760px; }
+.tg-system { max-height: 60vh; margin: 0 0 16px; padding: 12px; overflow: auto; white-space: pre-wrap; font: 12px/1.5 ui-monospace, monospace; background: #faf9f6; border: 1px solid var(--bp-line); border-radius: 4px; }
+
+@media (max-width: 1080px) {
+  .tg-row { grid-template-columns: 1fr; }
+}
+.tg-kinds-head { display: flex; align-items: center; gap: 14px; padding: 0; }
+.tg-all { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--bp-muted); cursor: pointer; }
+.tg-all input { width: 13px; height: 13px; margin: 0; accent-color: var(--bp-teal); }
+.tg-budget { padding: 0; }
+.tg-budget-sum { display: flex; align-items: center; gap: 8px; padding: 10px 14px; cursor: pointer; list-style: none; font-size: 13px; font-weight: 600; }
+.tg-budget-sum::-webkit-details-marker { display: none; }
+.tg-budget-count { margin-left: auto; font-variant-numeric: tabular-nums; }
+.tg-caret { width: 7px; height: 7px; border-right: 1.5px solid var(--bp-muted); border-bottom: 1.5px solid var(--bp-muted); transform: rotate(-45deg); transition: transform .15s; }
+.tg-budget[open] .tg-caret { transform: rotate(45deg); }
+.tg-budget-body { padding: 0 14px 12px; }
+.tg-budget-body .tg-bar { margin-top: 0; }
+.tg-run-meta { display: flex; justify-content: flex-end; width: 100%; }
+.tg-download { padding: 10px 14px; }
+.tg-dl-row { display: flex; align-items: center; gap: 8px; }
+.tg-dl-title { font-size: 13px; font-weight: 600; }
+.tg-download .tg-actions { width: auto; margin-left: auto; gap: 4px; flex-wrap: nowrap; }
+.tg-dl-btn { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 52px; height: 24px; padding: 0 8px; margin: 0; font-family: inherit; font-size: 11.5px; font-weight: 600; line-height: 1; color: var(--bp-teal); background: transparent; border: 1px solid var(--bp-line); border-radius: 4px; cursor: pointer; text-decoration: none; }
+.tg-dl-btn:hover { background: var(--bp-teal); color: #fff; border-color: var(--bp-teal); }
+.tg-download .tg-dl-run { margin: 4px 0 0 !important; font-size: 11px !important; }
+.tg-recent a[aria-current] { font-weight: 600; }
+/* compact builder */
+.tg-builder { gap: 10px; padding-top: 12px; }
+.tg-builder .field { margin-bottom: 0; padding: 5px 9px; font-size: 13px; }
+.tg-builder .field-label { margin-bottom: 4px; font-size: 12px; }
+.tg-row { grid-template-columns: minmax(0, 1fr) 90px; gap: 10px; }
+.tg-kinds { gap: 4px; }
+.tg-kinds-head { gap: 10px; margin-bottom: 0; }
+.tg-chips { gap: 5px; }
+.tg-chip span { padding: 3px 9px; font-size: 12px; line-height: 1.4; border-radius: 999px; }
+.tg-chip input:checked + span { background: #e3efee; border-color: var(--bp-teal-accent); color: var(--bp-teal); }
+.tg-note-head { display: flex; align-items: baseline; gap: 4px; }
+.tg-note-head .muted { font-weight: 400; }
+.tg-words { margin-left: auto; font-size: 11.5px; }
+.tg-note-row { gap: 8px; align-items: flex-start; }
+.tg-note-row textarea { min-height: 32px; }
+.tg-note-row .btn { height: 32px; padding: 0 16px; font-size: 13px; }
+.tg-meter { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 0; }
+.tg-meter .tg-preview { flex: 1; }
+.tg-hint { font-size: 11.5px; white-space: nowrap; }
+.tg-preview summary { font-size: 12px; }
+.tg-words.is-over { color: var(--bp-error-ink); font-weight: 600; }
+/* /testgen side column and chat in the Assistant page style */
+.tg-side { gap: 0; }
+.tg-side .tg-budget { padding: 0; margin-bottom: 14px; background: none; border: 0; }
+.tg-side .tg-budget-sum { display: flex; align-items: center; gap: 8px; padding: 4px 0 8px; cursor: pointer; list-style: none; font-size: 15px; }
+.tg-side .tg-budget-count { margin-left: auto; font-size: 14px; font-weight: 600; }
+.tg-side .tg-budget .tg-bar { margin: 4px 0 10px; }
+.tg-ctx { display: grid; gap: 8px; margin-bottom: 18px; }
+.tg-ctx #tg-ctx { display: grid; gap: 8px; }
+.tg-ctx .evidence-card { display: block; }
+.tg-ctx .evidence-body { margin: 4px 0 0; font-size: 13px; }
+.tg-ctx > .btn { justify-self: start; }
+.tg-side .tg-download { padding: 0; margin-bottom: 14px; background: none; border: 0; }
+.tg-side .tg-dl-title { margin: 0; padding: 4px 0; position: static; }
+.tg-side .tg-dl-run { margin: 2px 0 0 !important; }
+.tg-request { font-size: 14px; }
+.tg-req-note { display: block; margin-top: 4px; font-size: 13px; opacity: .85; font-style: italic; }
+.tg-builder .assistant-ask .ask-field { min-height: 42px; padding: 9px 12px; font-size: 14px; }
+.tg-builder .assistant-ask .btn { height: auto; padding: 0 20px; font-size: 14px; }
+.tg-side .tg-ctx { display: block; padding: 8px 12px; margin-bottom: 14px; }
+.tg-ctx-list { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0; font-size: 12.5px; line-height: 1.4; }
+.tg-ctx-list dt { color: var(--bp-muted); white-space: nowrap; }
+.tg-ctx-list dd { margin: 0; }
+.tg-link { margin-top: 6px; padding: 0; font: inherit; font-size: 12px; font-weight: 600; color: var(--bp-teal-link); background: none; border: 0; cursor: pointer; text-decoration: underline; }
+/* request settings in the side column */
+.tg-side .tg-request-box { display: grid; gap: 10px; padding: 10px 12px; margin-bottom: 14px; }
+.tg-request-box .tg-row { grid-template-columns: minmax(0, 1fr) 64px; gap: 8px; }
+.tg-request-box .field { margin-bottom: 0; padding: 5px 8px; font-size: 12.5px; }
+.tg-request-box .field-label { margin-bottom: 3px; font-size: 11.5px; color: var(--bp-muted); font-weight: 600; }
+.tg-request-box .tg-kinds-head { font-size: 11.5px; color: var(--bp-muted); }
+.tg-request-box .tg-chip span { padding: 2px 8px; font-size: 11.5px; }
+.tg-builder { border-top: 0; padding-top: 0; }
+/* Request card: same label/value grid as the Exercise card */
+.tg-side .tg-request-box { display: block; padding: 8px 12px; }
+.tg-set { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; align-items: center; font-size: 12.5px; }
+.tg-set-label { color: var(--bp-muted); white-space: nowrap; font-size: 12.5px; font-weight: 400; }
+.tg-set > .tg-set-label#tg-kind-label { align-self: start; padding-top: 3px; }
+.tg-select { width: 100%; min-width: 0; height: 26px; padding: 0 6px; font: inherit; font-size: 12.5px; color: var(--bp-ink); background: #fff; border: 1px solid var(--bp-line); border-radius: 4px; }
+.tg-select:focus { outline: none; border-color: var(--bp-teal-accent); }
+.tg-select--n { width: 64px; }
+.tg-request-box .tg-kinds { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; }
+.tg-request-box .tg-chips { gap: 4px; }
+.tg-request-box .tg-chip span { padding: 2px 8px; font-size: 11.5px; font-weight: 600; line-height: 1.5; color: var(--bp-muted); background: #fff; border: 1px solid var(--bp-line); border-radius: 4px; }
+.tg-request-box .tg-chip input:checked + span { color: var(--bp-teal); background: #eef5f4; border-color: var(--bp-teal-accent); }
+.tg-request-box .tg-all { font-size: 11.5px; gap: 4px; }
+.tg-request-box .tg-all input { width: 12px; height: 12px; }
+.tg-table td { white-space: pre-line; }

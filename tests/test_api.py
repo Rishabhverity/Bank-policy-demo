@@ -104,7 +104,7 @@ def test_policies_visible(client: TestClient) -> None:
     response = client.get("/api/v1/policies", headers=headers)
     assert response.status_code == 200
     ids = {row["policy_id"] for row in response.json()["items"]}
-    assert {"P01", "P02", "P03", "P05"} <= ids
+    assert {"P01", "P02", "P03", "P04", "P05", "P06", "P07", "P08", "P09", "P10", "P11"} <= ids
 
 
 def test_audit_team_lead_only(client: TestClient) -> None:

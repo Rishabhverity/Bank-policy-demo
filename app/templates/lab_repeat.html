@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+{% set lab_tab = "repeat" %}
+
+{% block title %}Repeat runner · Training Lab{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url('/lab') }}">Training Lab</a><span aria-hidden="true">/</span><span class="breadcrumb-current">Repeat runner</span></nav>
+<header class="page-head">
+  <h1 class="page-title">Repeat runner</h1>
+  <p class="page-meta muted">RAG-17 · NFR-03/NFR-13 repeatability band · NFR-06 latency at a percentile and concurrency · NFR-08 cost per answered question. Retrieval is frozen for the whole job, so only sampling varies.</p>
+</header>
+{% include "_lab_nav.html" %}
+{% include "_workspace_banner.html" %}
+
+{% if error %}<div class="notice notice-danger" data-testid="repeat-error"><p class="notice-title">{{ error }}</p></div>{% endif %}
+
+<section class="card" data-testid="repeat-form">
+  <div class="card-head"><h2 class="card-title">Declare, then run</h2><span class="muted">the band and the rule are locked into the job before the first run</span></div>
+  <form method="post" action="{{ url('/lab/repeat') }}" data-busy="Starting…">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label class="field-label" for="question">Question</label>
+    <input class="field" id="question" name="question" value="{{ form.get('question', 'A customer sent €5,000 internationally yesterday. The transaction shows settled. Can it still be cancelled?') }}" data-testid="repeat-question">
+    <div class="override-grid">
+      <div class="filter-field"><label class="field-label" for="runs">Runs (1–30)</label><input class="field" id="runs" name="runs" value="{{ form.get('runs', 30) }}" data-testid="repeat-runs"></div>
+      <div class="filter-field"><label class="field-label" for="concurrency">Concurrency (1–4)</label><input class="field" id="concurrency" name="concurrency" value="{{ form.get('concurrency', 1) }}" data-testid="repeat-concurrency"></div>
+      <div class="filter-field"><label class="field-label" for="band_threshold">Band: minimum equivalence rate (%)</label><input class="field" id="band_threshold" name="band_threshold" value="{{ form.get('band_threshold', '') }}" placeholder="e.g. 97" data-testid="repeat-band"></div>
+      <div class="filter-field"><label class="field-label" for="baseline_run_id">Cost baseline job (optional)</label><input class="field" id="baseline_run_id" name="baseline_run_id" value="{{ form.get('baseline_run_id', '') }}" placeholder="RUN-…" data-testid="repeat-baseline"></div>
+    </div>
+    <label class="field-label" for="band_text">Band as written in the acceptance criterion</label>
+    <input class="field" id="band_text" name="band_text" value="{{ form.get('band_text', '') }}" placeholder="Semantic equivalence ≥ 97% over 30 runs at the approved sampling configuration" data-testid="repeat-band-text">
+    <p class="small"><strong>Equivalence rule:</strong> {{ rule }}</p>
+    <div class="form-actions"><button class="btn btn-teal" type="submit" data-testid="repeat-start">Lock band and start</button></div>
+  </form>
+</section>
+
+<section class="card card--table">
+  <div class="card-head"><h2 class="card-title">Your jobs</h2></div>
+  <table class="table">
+    <thead><tr><th>Job</th><th>Status</th><th>Question</th><th>Runs</th><th>Band</th><th>Equivalence</th></tr></thead>
+    <tbody>
+      {% for j in jobs %}
+      {% set s = j.payload.summary %}
+      <tr><td><a class="mono" href="{{ url('/lab/repeat/' ~ j.run_id) }}">{{ j.run_id }}</a></td><td>{{ j.payload.status }}</td><td class="small">{{ j.payload.question }}</td>
+        <td class="mono">{{ j.payload["items"] | length }}/{{ j.payload.declared.runs }}</td><td class="mono">≥ {{ j.payload.declared.band_threshold | pct }}</td>
+        <td class="mono">{{ (s.equivalence_rate | pct) if s else "—" }}</td></tr>
+      {% else %}
+      <tr><td colspan="6" class="muted">No jobs yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

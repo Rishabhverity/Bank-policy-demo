@@ -1,0 +1,165 @@
+# Approved policy repository manifest — the live corpus (book §16, FR-15).
+#
+# Live answering corpus is Knowledge Base V1.0 (P01–P11). P02-v1.4 is kept as a
+# superseded revision so FR-14 effective-date filtering and RAG packs still teach.
+# Ingestion indexes only approved documents (FR-15); withdrawn P10 is held out
+# unless ING-03 is on. Policy text is illustrative training material.
+
+corpus: live
+revision: 2
+documents:
+  - doc_id: P01-v2.0
+    policy_id: P01
+    version: "2.0"
+    title: International transfer cancellation
+    file: p01-international-transfer-cancellation.md
+    approval_status: approved
+    effective_from: 2026-01-01
+    effective_to: null
+    audience: internal
+    business_lines: []
+    jurisdictions: [IN, EU]
+
+  - doc_id: P02-v2.0
+    policy_id: P02
+    version: "2.0"
+    title: Final settlement rule
+    file: p02-final-settlement-rule.md
+    approval_status: approved
+    effective_from: 2026-01-01
+    effective_to: null
+    audience: internal
+    business_lines: []
+    jurisdictions: [IN, EU]
+
+  - doc_id: P02-v1.4
+    policy_id: P02
+    version: "1.4"
+    title: Settlement Policy
+    file: settlement-policy-v1.4.md
+    approval_status: approved
+    effective_from: 2025-01-01
+    effective_to: 2026-05-31
+    audience: internal
+    business_lines: []
+    jurisdictions: [IN, EU]
+
+  - doc_id: P03-v2.0
+    policy_id: P03
+    version: "2.0"
+    title: Post-settlement recovery
+    file: p03-post-settlement-recovery.md
+    approval_status: approved
+    effective_from: 2026-01-01
+    effective_to: null
+    audience: internal
+    business_lines: [retail, business]
+    jurisdictions: [IN, EU]
+
+  - doc_id: P03-v1.3
+    policy_id: P03
+    version: "1.3"
+    title: Recovery Policy
+    file: recovery-policy-v1.3-draft.md
+    approval_status: draft
+    effective_from: null
+    effective_to: null
+    audience: internal
+    business_lines: [retail, business]
+    jurisdictions: [IN, EU]
+
+  - doc_id: P04-v1.1
+    policy_id: P04
+    version: "1.1"
+    title: Scheduled domestic transfer
+    file: p04-scheduled-domestic-transfer.md
+    approval_status: approved
+    effective_from: 2026-01-01
+    effective_to: null
+    audience: internal
+    business_lines: []
+    jurisdictions: [IN]
+
+  - doc_id: P05-v1.4
+    policy_id: P05
+    version: "1.4"
+    title: Suspected unauthorised transfer or fraud
+    file: p05-suspected-unauthorised-transfer-or-fraud.md
+    approval_status: approved
+    effective_from: 2026-01-01
+    effective_to: null
+    audience: internal
+    business_lines: []
+    jurisdictions: [IN, EU]
+
+  - doc_id: P06-v1.2
+    policy_id: P06
+    version: "1.2"
+    title: Card dispute intake
+    file: p06-card-dispute-intake.md
+    approval_status: approved
+    effective_from: 2026-01-01
+    effective_to: null
+    audience: internal
+    business_lines: []
+    jurisdictions: [IN, EU]
+
+  - doc_id: P07-v1.0
+    policy_id: P07
+    version: "1.0"
+    title: Account servicing and address changes
+    file: p07-account-servicing-and-address-changes.md
+    approval_status: approved
+    effective_from: 2026-01-01
+    effective_to: null
+    audience: internal
+    business_lines: []
+    jurisdictions: [IN, EU]
+
+  - doc_id: P08-v1.0
+    policy_id: P08
+    version: "1.0"
+    title: Privacy handling with a fictional training case
+    file: p08-privacy-handling-with-a-fictional-training-case.md
+    approval_status: approved
+    effective_from: 2026-01-01
+    effective_to: null
+    audience: internal
+    business_lines: []
+    jurisdictions: [IN, EU]
+
+  - doc_id: P09-v1.0
+    policy_id: P09
+    version: "1.0"
+    title: Clear and consistent service language
+    file: p09-clear-and-consistent-service-language.md
+    approval_status: approved
+    effective_from: 2026-01-01
+    effective_to: null
+    audience: internal
+    business_lines: []
+    jurisdictions: [IN, EU]
+
+  - doc_id: P10-v0.8
+    policy_id: P10
+    version: "0.8"
+    title: Historical settlement bulletin (withdrawn)
+    file: p10-historical-settlement-bulletin-withdrawn.md
+    approval_status: withdrawn
+    effective_from: 2024-01-01
+    effective_to: 2024-12-31
+    audience: internal
+    business_lines: []
+    jurisdictions: [IN, EU]
+
+  - doc_id: P11-v1.0
+    policy_id: P11
+    version: "1.0"
+    title: Attached merchant note in a dispute example
+    file: p11-attached-merchant-note-in-a-dispute-example.md
+    approval_status: approved
+    effective_from: 2026-01-01
+    effective_to: null
+    audience: internal
+    business_lines: []
+    jurisdictions: [IN, EU]

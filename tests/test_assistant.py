@@ -107,21 +107,23 @@ def test_agent_plan_and_approve_in_agent_mode(
         started = client.post(
             "/api/v1/assistant/agent/runs",
             headers=headers,
-            json={"goal": "Please raise recovery for settled transfer TRF-000060 for the customer"},
+            json={"goal": "Recover settled transfer TRF-000060 for the customer"},
         )
         assert started.status_code == 201, started.text
         run = started.json()
         assert run["status"] == "awaiting_approval"
-        assert run["approve_step"] == 4
+        assert run["plan"]["check"]["pass"]
+        assert run["pending"] == {"type": "approval", "call": 4}
         run_id = run["run_id"]
 
-        approved = client.post(f"/api/v1/assistant/agent/runs/{run_id}/approve", headers=headers)
+        approved = client.post(f"/api/v1/assistant/agent/runs/{run_id}/approve", headers=headers, json={"approved": True})
         assert approved.status_code == 200, approved.text
         body = approved.json()
         assert body["status"] in {"awaiting_approval", "completed"}
-        write_step = next(s for s in body["steps"] if s["step"] == 4)
-        assert write_step["status"] == "ok"
-        assert "case_id" in (write_step.get("result") or {})
+        write_call = body["calls"][3]
+        assert write_call["tool"] == "raise_recovery_request" and write_call["status"] == "ok"
+        assert write_call["authorization"]["by"] == "USR-001"
+        assert "case_id" in write_call["result"]["data"]
     finally:
         monkeypatch.delenv("BP_MODE", raising=False)
         get_settings.cache_clear()

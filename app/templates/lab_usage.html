@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+{% set lab_tab = "usage" %}
+
+{% block title %}Token usage · Training Lab{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url('/lab') }}">Training Lab</a><span aria-hidden="true">/</span><span class="breadcrumb-current">Token usage</span></nav>
+<header class="page-head">
+  <h1 class="page-title">Model token usage</h1>
+  <p class="page-meta muted">Every chat and embedding call, metered at the model gateway and billed to the person who started it — including retries, failed calls, background jobs and probes. Token counts are the provider's own where it reports them. Times are real time, not the exercise clock. <span class="mono">SYSTEM</span> is platform overhead (re-indexing), not a candidate. A failed call is billed for what it consumed: the prompt and any partial output once the request reached the model, nothing if it never did.</p>
+</header>
+{% include "_lab_nav.html" %}
+{% if error %}<div class="notice notice-danger"><p class="notice-title">{{ error }}</p></div>{% endif %}
+
+<section class="card filter-card">
+  <form class="filter-form" method="get" action="{{ url('/lab/usage') }}">
+    <div class="filter-field"><label class="field-label" for="date_from">From</label><input class="field" type="date" id="date_from" name="date_from" value="{{ date_from }}" data-testid="usage-from"></div>
+    <div class="filter-field"><label class="field-label" for="date_to">To</label><input class="field" type="date" id="date_to" name="date_to" value="{{ date_to }}" data-testid="usage-to"></div>
+    {% if participants %}
+    <div class="filter-field">
+      <label class="field-label" for="candidate">Candidate</label>
+      <select class="field select" id="candidate" name="candidate" data-testid="usage-candidate">
+        <option value="">Everyone</option>
+        {% for p in participants %}<option value="{{ p.user_id }}"{% if p.user_id == candidate %} selected{% endif %}>{{ p.display_name }} ({{ p.username }})</option>{% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <button class="btn btn-teal filter-submit" type="submit">Show</button>
+    <a class="btn btn-outline filter-submit" href="{{ url('/lab/usage.csv') }}?date_from={{ date_from }}&date_to={{ date_to }}&candidate={{ candidate }}" data-testid="usage-csv">Summary CSV</a>
+    <a class="btn btn-outline filter-submit" href="{{ url('/lab/usage.csv') }}?date_from={{ date_from }}&date_to={{ date_to }}&candidate={{ candidate }}&detail=1" data-testid="usage-csv-detail">Every call (CSV)</a>
+  </form>
+</section>
+
+{% set unattributed = rows | selectattr("user_id", "equalto", "UNATTRIBUTED") | list %}
+{% if unattributed %}<div class="notice notice-warn" data-testid="usage-unattributed"><p class="notice-title">{{ unattributed[0].calls }} model calls in this period have no candidate attributed.</p><p class="notice-body">Every model call should run inside a billing scope; report this as a metering defect.</p></div>{% endif %}
+
+<div class="metric-grid" data-testid="usage-totals">
+  <div class="metric-card"><p class="metric-label">Period</p><p class="metric-value small">{{ label }}</p></div>
+  <div class="metric-card"><p class="metric-label">Total tokens</p><p class="metric-value" data-testid="usage-total-tokens">{{ "{:,}".format(totals.total_tokens) }}</p><p class="muted small">in {{ "{:,}".format(totals.prompt_tokens) }} · out {{ "{:,}".format(totals.completion_tokens) }}</p></div>
+  <div class="metric-card"><p class="metric-label">Model calls</p><p class="metric-value">{{ totals.calls }}</p><p class="muted small">{{ totals.failed_calls }} failed · {{ totals.estimated_calls }} estimated</p></div>
+  <div class="metric-card"><p class="metric-label">Cost</p><p class="metric-value" data-testid="usage-total-cost">{% for cur, amount in costs.items() %}{{ "%.4f" | format(amount) }} {{ cur }}{% if not loop.last %}<br>{% endif %}{% else %}0{% endfor %}</p><p class="muted small">rate card {{ settings.rate_card }} · per 1k: in {{ settings.price_in_per_1k }} · out {{ settings.price_out_per_1k }} · embed {{ settings.embed_price_per_1k }} {{ settings.billing_currency }}</p></div>
+</div>
+
+<section class="card card--table" data-testid="usage-candidates">
+  <div class="card-head"><h2 class="card-title">By candidate</h2></div>
+  <table class="table table--compact">
+    <thead><tr><th>Candidate</th><th>Calls</th><th>Prompt tokens</th><th>Completion tokens</th><th>Total tokens</th><th>Cost</th><th>Quota (used / limit)</th><th>Estimated / failed calls</th><th>First / last call</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr data-testid="usage-row-{{ r.user_id }}"><td><span class="strong">{{ r.display_name }}</span><br><span class="mono small muted">{{ r.username }} · {{ r.user_id }}</span></td>
+        <td class="mono">{{ r.calls }}</td><td class="mono">{{ "{:,}".format(r.prompt_tokens) }}</td><td class="mono">{{ "{:,}".format(r.completion_tokens) }}</td>
+        <td class="mono strong">{{ "{:,}".format(r.total_tokens) }}</td><td class="mono">{{ "%.6f" | format(r.cost) }} {{ r.currency }}</td>
+        {% set q = quotas.get(r.user_id) %}
+        <td class="mono small" data-testid="usage-quota-{{ r.user_id }}">{% if not q or q.exempt %}—{% else %}{% if q.daily %}today {{ "{:,}".format(q.daily_used or 0) }} / {{ "{:,}".format(q.daily) }}<br>{% endif %}{% if q.total %}total {{ "{:,}".format(q.total_used or 0) }} / {{ "{:,}".format(q.total) }}{% endif %}{% if not q.daily and not q.total %}unlimited{% endif %}{% if q.exceeded %}<br><span class="badge badge--awaiting-approval">quota reached</span>{% endif %}{% endif %}</td>
+        <td class="mono">{{ r.estimated_calls }} / {{ r.failed_calls }}</td><td class="mono small">{{ r.first_at | audit_stamp }}<br>{{ r.last_at | audit_stamp }}</td></tr>
+      {% else %}<tr><td colspan="9" class="muted">No model calls in this period.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card card--table" data-testid="usage-purposes">
+  <div class="card-head"><h2 class="card-title">By purpose and model</h2></div>
+  <table class="table table--compact">
+    <thead><tr><th>Purpose</th><th>Call type</th><th>Model</th><th>Calls</th><th>Total tokens</th><th>Cost</th></tr></thead>
+    <tbody>{% for p in purposes %}<tr><td class="mono">{{ p.purpose }}</td><td>{{ p.call_type }}</td><td class="mono">{{ p.model }}</td><td class="mono">{{ p.calls }}</td><td class="mono">{{ "{:,}".format(p.total_tokens) }}</td><td class="mono">{{ "%.6f" | format(p.cost) }} {{ p.currency }}</td></tr>{% else %}<tr><td colspan="6" class="muted">—</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+
+{% if testgen %}
+<section class="card card--table" data-testid="usage-testgen">
+  <div class="card-head"><h2 class="card-title">Test case generator</h2></div>
+  <table class="table table--compact">
+    <thead><tr><th>Participant</th><th>Generations used</th><th>Left</th><th>From cache</th><th>Blocked notes</th><th>Tokens</th><th>Last run</th></tr></thead>
+    <tbody>{% for t in testgen %}<tr data-testid="usage-testgen-{{ t.user_id }}"><td class="mono">{{ t.user_id }}</td><td class="mono">{{ t.used }}{% if t.limit %} of {{ t.limit }}{% endif %}</td><td class="mono">{{ t.left if t.limit else "no limit" }}</td><td class="mono">{{ t.cached }}</td><td class="mono">{{ t.blocked }}</td><td class="mono">{{ "{:,}".format(t.tokens or 0) }}</td><td class="mono">{{ t.last_at | day_month_time if t.last_at else "—" }}</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

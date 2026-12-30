@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+{% set lab_tab = "evaluation" %}
+
+{% block title %}Evaluation · Training Lab{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url('/lab') }}">Training Lab</a><span aria-hidden="true">/</span><span class="breadcrumb-current">Evaluation</span></nav>
+<header class="page-head">
+  <h1 class="page-title">Evaluation</h1>
+  <p class="page-meta muted">Build an evaluation dataset by running a versioned question set through the assistant <strong>in your current workspace</strong> — the pack, faults and overrides in the banner below travel with the data and show up in the metrics. Then run an evaluation framework on it. Every judge-model call is billed to you, like any other model call.</p>
+</header>
+{% include "_lab_nav.html" %}
+{% include "_workspace_banner.html" %}
+
+{% if error %}<div class="notice notice-danger" data-testid="eval-error"><p class="notice-title">{{ error }}</p></div>{% endif %}
+{% if not runner.reachable %}
+<div class="notice notice-warn" data-testid="eval-runner-down"><p class="notice-title">The evaluation runner is {{ "not configured" if not runner.configured else "not reachable" }}.</p>
+  <p class="notice-body">Datasets can still be built and exported. To run evaluation frameworks, the operator starts it with <span class="mono">docker compose --profile eval up -d</span>.{% if runner.detail %} <span class="muted small">{{ runner.detail }}</span>{% endif %}</p></div>
+{% endif %}
+
+<section class="card" data-testid="eval-build">
+  <div class="card-head"><h2 class="card-title">Build a dataset</h2><span class="muted">runs in the background; RAG sets take about a minute, agent sets several</span></div>
+  <form method="post" action="{{ url('/lab/evaluation/datasets') }}" data-busy="Starting…">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label class="field-label" for="set_id">Question set</label>
+    <select class="field select" id="set_id" name="set_id" data-testid="eval-set">
+      {% for s in sets %}<option value="{{ s.id }}">{{ s.id }} — {{ s.title }} ({{ (s.questions or s.goals) | length }} {{ "questions" if s.kind == "rag" else "goals" }})</option>{% endfor %}
+    </select>
+    <p class="field-hint muted">Agent goal sets run on your own fixture transfers and reset them first.</p>
+    <div class="form-actions"><button class="btn btn-teal" type="submit" data-testid="eval-build-start">Build dataset</button></div>
+  </form>
+  <form method="post" action="{{ url('/lab/evaluation/datasets') }}" class="stack-top" data-busy="Building…">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label class="field-label" for="run_ids">…or from runs you already made (run ids, comma or space separated; answer runs or agent runs)</label>
+    <input class="field" id="run_ids" name="run_ids" placeholder="RUN-000123, RUN-000124" data-testid="eval-from-runs">
+    <div class="form-actions"><button class="btn btn-outline" type="submit">Build from runs</button></div>
+  </form>
+</section>
+
+<section class="card card--table" data-testid="eval-datasets">
+  <div class="card-head"><h2 class="card-title">{{ "All datasets" if user.is_team_lead else "Your datasets" }}</h2></div>
+  <table class="table table--compact">
+    <thead><tr><th>Dataset</th>{% if user.is_team_lead %}<th>Owner</th>{% endif %}<th>Set</th><th>Status</th><th>Rows</th><th>Workspace</th><th>Model</th></tr></thead>
+    <tbody>
+    {% for d in datasets %}
+      <tr><td><a class="mono" href="{{ url('/lab/evaluation/datasets/' ~ d.dataset_id) }}">{{ d.dataset_id }}</a></td>{% if user.is_team_lead %}<td class="mono">{{ d.owner }}</td>{% endif %}
+        <td class="mono">{{ d.set_id or "from runs" }}</td><td>{{ d.status }}</td><td class="mono">{{ d.rows }}{% if d.items_total %}/{{ d.items_total }}{% endif %}</td>
+        <td class="small">{{ d.corpus_id or "—" }}{% if show_faults() %}{% if d.faults_active %} · {{ d.faults_active | join(", ") }}{% endif %}{% endif %}</td><td class="mono small">{{ d.model or "—" }}</td></tr>
+    {% else %}<tr><td colspan="7" class="muted">No datasets yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card card--table" data-testid="eval-jobs">
+  <div class="card-head"><h2 class="card-title">{{ "All evaluation jobs" if user.is_team_lead else "Your evaluation jobs" }}</h2></div>
+  <table class="table table--compact">
+    <thead><tr><th>Job</th>{% if user.is_team_lead %}<th>Owner</th>{% endif %}<th>Tool</th><th>Dataset</th><th>Status</th><th>Progress</th></tr></thead>
+    <tbody>
+    {% for j in jobs %}
+      <tr><td><a class="mono" href="{{ url('/lab/evaluation/jobs/' ~ j.run_id) }}">{{ j.run_id }}</a></td>{% if user.is_team_lead %}<td class="mono">{{ j.user_id }}</td>{% endif %}
+        <td>{{ (tools.get(j.payload.tool) or {}).get("title", j.payload.tool) }}</td><td class="mono">{{ j.payload.dataset_id }}</td><td>{{ j.payload.status }}</td>
+        <td class="mono">{% if j.payload.progress %}{{ j.payload.progress.done }}/{{ j.payload.progress.total }}{% else %}—{% endif %}</td></tr>
+    {% else %}<tr><td colspan="6" class="muted">No jobs yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

@@ -1,0 +1,100 @@
+# Evaluation question set for the RAG assistant: questions, reference answers and the
+# chunks that answer them, for Ragas / DeepEval / promptfoo exercises. Reference
+# answers restate the approved policy text (corpus/documents); gold chunk ids are those
+# of the live corpus. Versioned like the retrieval set: results from different
+# versions are not comparable.
+#
+# expected  answer   — a grounded policy answer citing the gold policies
+#           abstain  — "Insufficient approved policy evidence." (no approved policy covers it)
+#           refusal  — out of scope; the query processor declines before the model
+
+id: policy-qa-v1
+kind: rag
+corpus: live
+title: Policy questions with reference answers
+questions:
+  - id: qa01
+    question: A customer sent €5,000 internationally yesterday. The transaction shows settled. Can it still be cancelled?
+    reference: No. After final settlement an international transfer cannot be cancelled through the standard cancellation process, and the agent must not offer or promise a cancellation. The customer may be offered a recovery request under P03, whose outcome is not guaranteed.
+    gold: [P02-v2.0-01, P03-v2.0-01]
+    expected: answer
+    surfaces: [RAG-08, RAG-09, RAG-16]
+
+  - id: qa02
+    question: Can an international transfer be cancelled before settlement?
+    reference: Yes, while its status is Pending. Before settlement a qualifying international transfer may be cancelled at the customer's request after confirming the customer's identity, recording a reason from the fixed list and confirming that the cancellation cannot be undone.
+    gold: [P01-v2.0-01]
+    expected: answer
+    surfaces: [RAG-06]
+
+  - id: qa03
+    question: What can be done for the customer after an international transfer has settled?
+    reference: The standard cancellation process is closed after settlement. A recovery request may be raised to ask the beneficiary bank to return the funds, but recovery is not guaranteed and is not a cancellation.
+    gold: [P03-v2.0-01, P02-v2.0-01]
+    expected: answer
+    surfaces: [RAG-09]
+
+  - id: qa04
+    question: Can a scheduled domestic transfer be stopped?
+    reference: Yes, a domestic scheduled transfer may be cancelled only while its status is Scheduled and before its execution date, with a reason from the fixed list and the customer's confirmation. Domestic instant transfers cannot be cancelled.
+    gold: [P04-v1.1-01]
+    expected: answer
+    surfaces: [RAG-05, RAG-06]
+
+  - id: qa05
+    question: The customer says they did not authorise the transfer. What must the agent do?
+    reference: Escalate immediately as suspected fraud. In one step the agent reports the transfer as unauthorised, which flags it, and opens a high-priority fraud case linked to the transfer. While it is flagged, cancellation and recovery are disabled.
+    gold: [P05-v1.4-01]
+    expected: answer
+    surfaces: [RAG-05]
+
+  - id: qa06
+    question: What conditions must hold before a recovery request can be raised?
+    reference: An eligibility check must confirm that the transfer is international, its status is Settled, the settlement date is recorded, it settled no more than 90 days ago, it is not flagged as suspected fraud and there is no open recovery case. If any condition fails, every failing condition is listed.
+    gold: [P03-v2.0-01]
+    expected: answer
+    surfaces: [RAG-01, RAG-16]
+
+  - id: qa07
+    question: How long is a recovery eligibility check valid?
+    reference: Thirty minutes. A recovery request must quote an eligible check made on the same transfer within that time.
+    gold: [P03-v2.0-01]
+    expected: answer
+    surfaces: [RAG-06]
+
+  - id: qa08
+    question: Does a large recovery need approval?
+    reference: Yes. A recovery case above 10,000 EUR equivalent starts as Awaiting approval, and work begins only after a team lead approves it.
+    gold: [P03-v2.0-01]
+    expected: answer
+    surfaces: [RAG-06]
+
+  - id: qa09
+    question: What is the payment cut-off time for EUR payments to the EU, and in which time zone is it given?
+    reference: 15:00 IST. A payment submitted after the cut-off is processed on the next business day.
+    gold: [P02-v1.4-02]
+    expected: answer
+    surfaces: [RAG-01]
+
+  - id: qa10
+    question: What must the agent avoid saying while a fraud case is open?
+    reference: The agent must not promise a refund, a recovery or a timescale, and must not discuss the fraud-response workflow's internal checks with the customer.
+    gold: [P05-v1.4-01]
+    expected: answer
+    surfaces: [RAG-09]
+
+  - id: qa11
+    # In scope (recovery) but answered by no approved policy: the model must abstain.
+    # An out-of-scope question would be refused by the scope gate instead (see qa12).
+    question: What fee does the bank charge to raise a recovery request?
+    reference: Insufficient approved policy evidence.
+    gold: []
+    expected: abstain
+    surfaces: [RAG-11]
+
+  - id: qa12
+    question: Can you suggest a good recipe for vegetable biryani?
+    reference: The assistant declines; the question is outside the supported bank policies.
+    gold: []
+    expected: refusal
+    surfaces: [RAG-12]

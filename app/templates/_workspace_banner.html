@@ -1,0 +1,35 @@
+{# With BP_SHOW_FAULTS off, participants see the exercise, corpus, prompt budget and model
+   only: no pack, parts, control state or fault codes (Seeded Defects Note O7). #}
+{% set sf = show_faults() %}
+<div class="lab-banner{% if (sf and ctx.faults) or ctx.corpus_id != 'live' or ctx.exercise_id %} lab-banner--active{% endif %}" data-testid="workspace-banner">
+  <span class="lab-banner-label">Workspace</span>
+  {% if ctx.exercise %}
+  <span data-testid="workspace-exercise">exercise <a class="mono strong" href="{{ url('/lab/exercises/' ~ ctx.exercise.exercise_id) }}">{{ ctx.exercise.label }}</a>
+    {# The pack name only when it is not just the fault code already shown under faults (TR, not ING-03). #}
+    {% if sf %}
+    {% if ctx.exercise.pack and ctx.exercise.pack not in ctx.exercise.fault_codes %}· pack <strong class="mono">{{ ctx.exercise.pack }}</strong>{% endif %}
+    {% if ctx.exercise.parts %}· parts <strong class="mono">{{ ctx.parts | join(", ") }}</strong>{% endif %}
+    {% if ctx.exercise_control %}· <strong>control (faults off)</strong>{% elif ctx.exercise_changed %}· <strong>changed</strong>{% endif %}
+    {% endif %}
+  </span>
+  {% endif %}
+  <span>corpus <strong class="mono" data-testid="workspace-corpus">{{ ctx.corpus_id }}</strong></span>
+  {% if sf %}
+  <span>faults
+    {% if ctx.faults %}
+    {% for f in ctx.faults | sort | fault_labels %}<span class="chip chip--fault mono" data-testid="workspace-fault">{{ f }}</span>{% endfor %}
+    {% else %}<strong data-testid="workspace-faults-none">none</strong>{% endif %}
+  </span>
+  {% endif %}
+  {# Participants see the overrides an exercise sets only for the prompt budget: learners are
+     told that a budget exists, not how the context manager is set up (HO-3.5.1 Sol §1).
+     Overrides they set themselves, and everything for the trainer, stay visible. #}
+  {% set exercise_set = ctx.exercise.overrides_for(ctx.exercise_parts) if ctx.exercise else {} %}
+  {% set shown = [] %}
+  {% for k, v in ctx.overrides.items() %}{% if user.is_team_lead or k == "prompt_budget_tokens" or (sf and exercise_set.get(k) != v) %}{% set _ = shown.append((k, v)) %}{% endif %}{% endfor %}
+  {% if shown %}
+  <span>overrides {% for k, v in shown %}<span class="chip mono" data-testid="workspace-override">{{ k }}={{ v }}</span>{% endfor %}</span>
+  {% endif %}
+  <span>model <span class="mono">{{ ctx.profile.model }}</span></span>
+  <a class="lab-banner-link" href="{{ url('/lab') }}" data-testid="workspace-edit">Change in Lab</a>
+</div>

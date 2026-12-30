@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+{% set lab_tab = "readiness" %}
+
+{% block title %}Readiness · Training Lab{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url('/lab') }}">Training Lab</a><span aria-hidden="true">/</span><span class="breadcrumb-current">Readiness</span></nav>
+<header class="page-head">
+  <h1 class="page-title">Course readiness</h1>
+  <p class="page-meta muted">Some exercises depend on how the model behaves: whether it abstains, refuses, follows an injected instruction, plans completely. Before every course, and whenever the model, prompts or corpus change, run <span class="mono">bp readiness --repeat 3</span> on the server. It runs these {{ checks | length }} checks against the live model as a separate readiness account and records the result here. A check is ready when enough runs show the behaviour its exercise is written around.</p>
+</header>
+{% include "_lab_nav.html" %}
+
+{% if not report %}
+<div class="notice notice-warn" data-testid="readiness-none"><p class="notice-title">No readiness report yet.</p><p class="notice-body">Run <span class="mono">bp readiness --repeat 3</span> on the server before the course.</p></div>
+{% else %}
+<div class="notice {{ 'notice-info' if report.ready else 'notice-danger' }}" data-testid="readiness-verdict">
+  <p class="notice-title">{{ "Course ready" if report.ready else "Not ready" }} · {{ report.provider }} {{ report.model }}</p>
+  <p class="notice-body">Run {{ report.started_at[:16].replace("T", " ") }} UTC, {{ report.repeat }} run(s) per check.{% if report.skipped %} Skipped (no evaluation runner): {{ report.skipped | join(", ") }}.{% endif %}{% if not report.ready %} Fix the model, prompt or exercise notes for the checks marked not ready before the course.{% endif %}</p>
+</div>
+<section class="card card--table" data-testid="readiness-checks">
+  <table class="table table--compact">
+    <thead><tr><th>Check</th><th>Surface</th><th>What it confirms</th><th>Pass rate</th><th>Runs</th></tr></thead>
+    <tbody>
+    {% for c in report.checks %}
+      <tr data-testid="readiness-{{ c.id }}">
+        <td class="mono">{{ c.id }}</td><td>{{ c.surface }}</td><td>{{ c.title }}</td>
+        <td>{% if c.skipped %}<span class="badge">skipped</span> <span class="muted small">{{ c.skipped }}</span>{% else %}<span class="badge {{ 'badge--executed' if c.ready else 'badge--awaiting-approval' }}">{{ "%.0f" | format(c.pass_rate * 100) }}%</span> <span class="muted small">need {{ "%.0f" | format(c.min_rate * 100) }}%</span>{% endif %}</td>
+        <td class="small">{% for r in c.runs %}{% if r.run_id %}<a class="mono" href="{{ url('/lab/runs/' ~ r.run_id ~ '/export.json') }}">{{ r.run_id }}</a>{% else %}<span class="mono">error</span>{% endif %} {{ "✓" if r.passed else "✗" }}{% if not r.passed %}<br><span class="muted">{{ (r.failures | join("; ")) or r.error }}</span>{% endif %}<br>{% endfor %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

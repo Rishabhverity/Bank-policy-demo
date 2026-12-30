@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block body_class %}app-body{% endblock %}
+
+{% block title %}Knowledge base · BankPolicy Copilot{% endblock %}
+
+{% block content %}
+<header class="page-head">
+  <h1 class="page-title">Knowledge base</h1>
+  <p class="page-meta muted">Approved training policies P01–P11. Browse titles and open a policy to read its text.</p>
+</header>
+
+<section class="card card--table" data-testid="kb-documents">
+  <div class="card-head"><h2 class="card-title">Policies P01–P11</h2></div>
+  <table class="table">
+    <thead>
+      <tr>
+        <th scope="col">Policy</th>
+        <th scope="col">Title</th>
+        <th scope="col">Version</th>
+        <th scope="col">Effective from</th>
+        <th scope="col">Effective to</th>
+        <th scope="col">Approval</th>
+        <th scope="col">Audience</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for d in documents %}
+      <tr class="{% if selected and selected.policy_id == d.policy_id %}is-selected{% endif %}" data-testid="kb-doc-{{ d.policy_id }}">
+        <td class="mono">
+          <a href="{{ url('/lab/knowledge-base') }}?policy={{ d.policy_id }}">{{ d.policy_id }}</a>
+        </td>
+        <td class="strong">{{ d.title }}</td>
+        <td class="mono">{{ d.version }}</td>
+        <td class="mono small">{{ d.effective_from or "—" }}</td>
+        <td class="mono small">{{ d.effective_to or "—" }}</td>
+        <td>{{ d.approval_status }}</td>
+        <td>{{ d.audience }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% if selected %}
+<section class="card" data-testid="kb-policy-detail">
+  <div class="card-head">
+    <h2 class="card-title">{{ selected.policy_id }} {{ selected.title }} · version {{ selected.version }}</h2>
+    <span class="muted">{{ selected.approval_status }} · {{ selected.audience }}{% if selected.domain %} · {{ selected.domain }}{% endif %}</span>
+  </div>
+  <p class="policy-body" data-testid="kb-policy-body">{{ selected.body }}</p>
+</section>
+{% endif %}
+{% endblock %}

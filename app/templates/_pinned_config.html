@@ -1,0 +1,14 @@
+{# Pinned configuration (HO-6.5.3 Input A, tab Pinned configuration). Expects `pinned`: row → value. #}
+{% if pinned %}
+<details class="details card pinned-config" data-testid="pinned-config"{% if pinned_open %} open{% endif %}>
+  <summary>Pinned configuration <span class="muted small">· copy into the Pinned configuration tab</span></summary>
+  <table class="table table--compact">
+    <tbody>
+      {% for row, value in pinned | pinned_view %}
+      <tr><th scope="row">{{ row }}</th><td class="mono" data-testid="pinned-{{ loop.index }}">{{ value }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted small">App release is the release running now. On a run page the other rows are what that run used: the index row names the latest ingestion that had started by the time it ran.</p>
+</details>
+{% endif %}

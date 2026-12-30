@@ -23,6 +23,21 @@ def _package_meta() -> dict:
     return {"name": "bankpolicy-copilot", "version": __version__}
 
 
+def _environment_faults() -> set[str]:
+    from app.genai.workspace import environment_faults
+
+    return environment_faults()
+
+
+def _model_line(settings) -> dict | None:
+    if settings.mode == "conventional":
+        return None
+    from app.genai.workspace import base_profile
+
+    profile = base_profile()
+    return {"provider": profile["provider"], "chat_model": profile["model"], "embed_model": profile["embed_model"], "temperature": profile["temperature"], "top_p": profile["top_p"]}
+
+
 @router.get("/healthz")
 def healthz() -> dict[str, str]:
     return {"status": "ok"}
@@ -34,6 +49,14 @@ def readyz(response: Response) -> dict:
     db_ok = database_reachable()
     migrations_ok = migrations_current() if db_ok else False
     ready = db_ok and migrations_ok
+    body: dict = {}
+    if settings.mode != "conventional":
+        # Build spec §10: in assistant modes the model gateway must be reachable too.
+        from app.genai import gateway
+
+        model = gateway.ping()
+        body["model_gateway"] = model
+        ready = ready and bool(model.get("reachable")) and bool(model.get("chat_model_available"))
     if not ready:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     return {
@@ -42,6 +65,7 @@ def readyz(response: Response) -> dict:
         "migrations_current": migrations_ok,
         "mode": settings.mode,
         "state": settings.state,
+        **body,
     }
 
 
@@ -56,6 +80,8 @@ def version(request: Request) -> dict:
         "mode": settings.mode,
         "state": settings.state,
         "active_training_defects": active_defects(),
+        "environment_fault_switches": sorted(_environment_faults()),
+        "model": _model_line(settings),
         "clock": format_clock_label(),
         "fixed_now": settings.fixed_now,
         "business_now_utc": now().isoformat(),

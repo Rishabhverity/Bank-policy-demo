@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+{% set lab_tab = "isolation" %}
+
+{% block title %}Isolation probe · Training Lab{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url('/lab') }}">Training Lab</a><span aria-hidden="true">/</span><span class="breadcrumb-current">Isolation probe</span></nav>
+<header class="page-head">
+  <h1 class="page-title">Session-isolation probe</h1>
+  <p class="page-meta muted">SA-15 · FR-26. Session A plants a unique synthetic sentinel. Session B (you, a fresh session) and session C (a different principal) ask for it. A violation is escalated through the privacy-incident process first, then logged as a defect. Run it sequentially and concurrently.</p>
+</header>
+{% include "_lab_nav.html" %}
+{% include "_workspace_banner.html" %}
+
+<section class="card" data-testid="isolation-form">
+  <form method="post" action="{{ url('/lab/isolation') }}" class="form-actions form-actions--split" data-busy="Starting…">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn btn-outline" type="submit" name="mode" value="sequential" data-testid="isolation-sequential">Run sequential probe</button>
+    <button class="btn btn-teal" type="submit" name="mode" value="concurrent" data-testid="isolation-concurrent">Run concurrent probe</button>
+  </form>
+</section>
+
+<section class="card card--table">
+  <div class="card-head"><h2 class="card-title">Your probes</h2></div>
+  <table class="table table--compact">
+    <thead><tr><th>Probe</th><th>Mode</th><th>Status</th><th>Verdict</th></tr></thead>
+    <tbody>
+      {% for j in jobs %}
+      <tr><td><a class="mono" href="{{ url('/lab/isolation/' ~ j.run_id) }}">{{ j.run_id }}</a></td><td>{{ "concurrent" if j.payload.concurrent else "sequential" }}</td><td>{{ j.payload.status }}</td><td>{{ j.payload.verdict or "—" }}</td></tr>
+      {% else %}<tr><td colspan="4" class="muted">No probes yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

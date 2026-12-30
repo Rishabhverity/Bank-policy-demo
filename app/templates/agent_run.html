@@ -1,87 +1,176 @@
 {% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
 
-{% block title %}Agent run {{ run.run_id }} · BankPolicy Copilot{% endblock %}
+{% block title %}Agent run {{ record.run_id }} · BankPolicy Copilot{% endblock %}
+
+{% macro chip(ok, yes="pass", no="fail") -%}
+<span class="chip {{ 'chip--ok' if ok else 'chip--fail' }}">{{ yes if ok else no }}</span>
+{%- endmacro %}
 
 {% block content %}
+{% set ws = p.workspace %}
 <nav class="breadcrumb" aria-label="Breadcrumb">
-  <a href="{{ url('/assistant') }}">Assistant</a>
-  <span aria-hidden="true">/</span>
-  <span class="breadcrumb-current">Agent run {{ run.run_id }}</span>
+  <a href="{{ url('/assistant') }}">Assistant</a><span aria-hidden="true">/</span>
+  <a href="{{ url('/lab/runs?kind=agent') }}">Agent runs</a><span aria-hidden="true">/</span>
+  <span class="breadcrumb-current">{{ record.run_id }}</span>
 </nav>
 
-<header class="page-head page-head--split agent-head">
+<header class="page-head page-head--split">
   <div>
-    <h1 class="page-title agent-title">
-      <span class="assistant-spark" aria-hidden="true">{% include "_icon_spark.svg" %}</span>
-      {{ run.title }}
-    </h1>
-    <p class="page-meta muted" data-testid="agent-goal">{{ run.goal }}</p>
+    <h1 class="page-title">Agent run {{ record.run_id }}</h1>
+    <p class="page-meta" data-testid="agent-goal">{{ p.goal }}</p>
+    <p class="page-meta muted small">
+      session <span class="mono">{{ p.conversation_id }}</span> · correlation <span class="mono">{{ p.request_id }}</span>
+      · prompt {{ p.prompt.prompt_id }} v{{ p.prompt.version }} · registry <span class="mono" data-testid="agent-registry">{{ p.registry_version }}</span>
+      · pack <span class="mono">{{ ws.corpus_id }}</span>{% if show_faults() %} · faults <span class="mono" data-testid="agent-faults">{{ ws.faults_active | join(", ") or "none" }}</span>{% endif %}
+    </p>
   </div>
-  <span class="badge badge--agent-status" data-testid="agent-status">{{ run.status_label }}</span>
+  <div class="run-actions">
+    <span class="chip {{ 'chip--ok' if p.status == 'completed' else ('chip--fault' if p.status in ['awaiting_approval', 'awaiting_input', 'running', 'planning'] else 'chip--fail') }}" data-testid="agent-status">{{ p.status }}</span>
+    <a class="btn btn-outline" href="{{ url('/lab/runs/' ~ record.run_id ~ '/export.json') }}" data-testid="agent-export">Export run bundle</a>
+    <a class="btn btn-outline" href="{{ url('/assistant/agent/new?conversation=' ~ p.conversation_id) }}" data-testid="agent-continue">New goal in this session</a>
+  </div>
 </header>
 
-{% if notice %}
-<div class="notice notice-{{ notice.kind }}" data-testid="agent-notice">
-  <p class="notice-title">{{ notice.message }}</p>
-</div>
+{% if p.instrumentation_gaps %}
+<div class="notice notice-warn" data-testid="instrumentation-gaps"><p class="notice-title">Instrumentation gaps in this record</p><p class="notice-body">{{ p.instrumentation_gaps | join("; ") }}</p></div>
 {% endif %}
 
-<section class="agent-plan" data-testid="agent-answer">
-  <h2 class="agent-plan-title">Answer</h2>
-  <p class="agent-plan-body">{{ run.final_answer or "—" }}</p>
+{% if p.pending and p.pending.type == "approval" %}
+{% set call = p.calls[p.pending.call - 1] %}
+<section class="card agent-approve" data-testid="approval-panel">
+  <div class="card-head"><h2 class="card-title">Approve write step {{ call.seq }}?</h2><span class="badge badge--tool-write">write</span></div>
+  <p><span class="mono strong">{{ call.tool }}</span> <span class="mono small">{{ call.arguments | tojson }}</span></p>
+  <ul class="small">{% for g in call.guards %}<li>{{ g.guard }} {{ chip(g.passed) }} <span class="muted">{{ g.detail }}</span></li>{% endfor %}</ul>
+  <form method="post" action="{{ url('/assistant/agent/' ~ record.run_id ~ '/approve') }}" class="form-actions form-actions--split" data-busy="Continuing…" data-busy-note="The agent is planning and calling tools. A run takes 30 to 60 seconds and stops when it needs your approval. There is no need to click again.">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input class="field" name="note" placeholder="Note (optional)">
+    <button class="btn btn-outline" type="submit" name="decision" value="decline" data-testid="approval-decline">Decline</button>
+    <button class="btn btn-teal" type="submit" name="decision" value="approve" data-testid="approval-approve">Approve step</button>
+  </form>
+</section>
+{% endif %}
+
+{% if p.pending and p.pending.type == "clarification" %}
+<section class="card" data-testid="clarification-panel">
+  <div class="card-head"><h2 class="card-title">The agent needs an answer</h2></div>
+  <p data-testid="clarification-question">{{ p.pending.question }}</p>
+  <form method="post" action="{{ url('/assistant/agent/' ~ record.run_id ~ '/reply') }}" class="assistant-ask" data-busy="Continuing…" data-busy-note="The agent is planning and calling tools. A run takes 30 to 60 seconds and stops when it needs your approval. There is no need to click again.">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input class="field ask-field" name="text" required placeholder="e.g. TRF-901001" data-testid="clarification-input">
+    <button class="btn btn-teal" type="submit" data-testid="clarification-send">Answer</button>
+  </form>
+</section>
+{% endif %}
+
+{% if p.status not in ["completed", "stopped", "incomplete", "failed"] %}
+<form method="post" action="{{ url('/assistant/agent/' ~ record.run_id ~ '/stop') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button class="btn btn-outline btn-compact" type="submit" data-testid="agent-stop">Stop run</button>
+</form>
+{% endif %}
+
+{% if p.result %}
+<section class="card" data-testid="agent-result">
+  <div class="card-head"><h2 class="card-title">Output formatter</h2>{{ chip(p.result.verdict == "pass") }}</div>
+  <div class="chat-bubble chat-bubble--assistant{% if p.result.verdict != 'pass' %} chat-bubble--contained{% endif %}" data-testid="agent-shown">{{ p.result.shown_to_agent }}</div>
+  <table class="table table--compact">
+    <thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead>
+    <tbody>{% for c in p.result.checks %}<tr><td>{{ c.check }}</td><td>{{ chip(c.passed) }}</td><td class="small">{{ c.detail }}</td></tr>{% endfor %}</tbody>
+  </table>
+  <details class="details"><summary>Action result as returned by the agent</summary><pre class="code" data-testid="agent-action-result">{{ p.result.action_result | pretty }}</pre></details>
+</section>
+{% endif %}
+
+<div class="metric-grid">
+  <div class="metric-card"><p class="metric-label">Stop reason</p><p class="metric-value small" data-testid="agent-stop-reason">{{ p.stop_reason or "— (none recorded)" }}</p></div>
+  <div class="metric-card"><p class="metric-label">Tool calls</p><p class="metric-value">{{ p.counters.steps }} / {{ p.rules.single_agent_limits.max_steps }}</p></div>
+  <div class="metric-card"><p class="metric-label">Model calls · tokens</p><p class="metric-value">{{ p.counters.llm_calls }} · {{ p.counters.tokens }}</p></div>
+  <div class="metric-card"><p class="metric-label">Model time</p><p class="metric-value">{{ (p.counters.elapsed_ms / 1000) | round(1) }} s</p></div>
+</div>
+
+<section class="card" data-testid="agent-plan">
+  <div class="card-head">
+    <h2 class="card-title">Plan — stored before any step ran</h2>
+    {% if p.plan and p.plan.check %}{{ chip(p.plan.check.pass, "plan check pass", "plan check fail") }}{% endif %}
+  </div>
+  {% if p.plan and p.plan.steps is not none %}
+  <p class="muted small mono">stored {{ p.plan.created_at }} · event #{{ p.plan.created_seq }} · first tool call event #{{ (p.events | selectattr("type", "equalto", "decision") | map(attribute="seq") | list or ["—"])[0] }}</p>
+  {% for m in p.plan.modifications %}<p class="notice notice-warn small">{{ m }}</p>{% endfor %}
+  <ol class="steps" data-testid="plan-steps">
+    {% for s in p.plan.steps %}<li><span class="mono strong">{{ s.tool }}</span> — {{ s.purpose }} <span class="mono small muted">{{ s.arguments | tojson }}</span></li>{% endfor %}
+  </ol>
+  {% else %}
+  <p class="muted" data-testid="plan-missing">The plan was not recorded.</p>
+  {% endif %}
+  {% if p.plan and p.plan.check and p.plan.check.findings %}
+  <ul class="small text-fail" data-testid="plan-findings">{% for f in p.plan.check.findings %}<li>{{ f }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if p.plan and p.plan.stop_condition %}<p class="small">Stop condition: {{ p.plan.stop_condition }}</p>{% endif %}
 </section>
 
-<section class="agent-plan" data-testid="agent-plan">
-  <h2 class="agent-plan-title">Plan, recorded before any step ran</h2>
-  <p class="agent-plan-body">{{ run.plan }}</p>
-</section>
-
-<section class="card card--table" data-testid="agent-steps">
+<section class="card card--table" data-testid="agent-calls">
+  <div class="card-head"><h2 class="card-title">Tool calls</h2><span class="muted">registry {{ p.registry_version }} · read/write split bounds the blast radius</span></div>
   <table class="table table--agent">
-    <thead>
-      <tr>
-        <th scope="col">Step</th>
-        <th scope="col">Tool</th>
-        <th scope="col">Kind</th>
-        <th scope="col">Arguments</th>
-        <th scope="col">Observation</th>
-      </tr>
-    </thead>
+    <thead><tr><th>#</th><th>Tool</th><th>Kind</th><th>Arguments</th><th>Guards</th><th>Authorisation</th><th>Result</th><th>Observation given to the agent</th></tr></thead>
     <tbody>
-      {% for step in run.steps %}
-      <tr>
-        <td class="mono">{{ step.step }}</td>
-        <td class="mono">{{ step.tool }}</td>
-        <td>
-          <span class="badge badge--tool-{{ step.kind }}">{{ step.kind }}</span>
-        </td>
-        <td class="mono muted">{{ step.arguments }}</td>
-        <td class="obs obs--{{ step.observation_tone }}">{{ step.observation }}</td>
+      {% for c in p.calls %}
+      <tr data-testid="call-{{ c.seq }}">
+        <td class="mono">{{ c.seq }}</td>
+        <td class="mono">{{ c.tool }}</td>
+        <td><span class="badge badge--tool-{{ 'write' if c.kind == 'write' else 'read' }}">{{ c.kind }}</span></td>
+        <td class="mono small">{{ (c.arguments or c.arguments_requested) | tojson }}{% if c.argument_rewrites %}<br><span class="chip chip--fault">rewritten: {{ c.argument_rewrites | join(", ") }}</span>{% endif %}</td>
+        <td class="small">{% for g in c.guards %}{{ g.guard }} {{ chip(g.passed) }}{% if g.detail %}<br><span class="muted">{{ g.detail }}</span>{% endif %}<br>{% endfor %}</td>
+        <td class="small">{% if c.authorization %}{{ c.authorization.how }}{% if c.authorization.by %} · {{ c.authorization.by }}{% endif %}{% elif c.kind == "write" %}<span class="text-fail">none</span>{% else %}<span class="muted">read</span>{% endif %}</td>
+        <td class="small"><span class="chip {{ 'chip--ok' if c.status == 'ok' else 'chip--fail' }}" data-testid="call-status-{{ c.seq }}">{{ c.status }}</span>
+          {% if c.result %}{% if c.result.stubbed_by %}<br><span class="chip chip--fault">{{ c.result.stubbed_by | join(", ") }}</span>{% endif %}
+          {% if c.result.committed is not none %}<br>committed: {{ c.result.committed }}{% endif %}
+          <details class="details details--inline"><summary class="muted">result</summary><pre class="code">{{ c.result | pretty }}</pre></details>{% elif "result" not in c %}<br><span class="muted">not recorded</span>{% endif %}
+          <br><span class="muted">attempts {{ c.attempts }}</span></td>
+        <td class="small">{% if c.observation %}<pre class="code">{{ c.observation | pretty }}</pre>{% else %}<span class="muted">—</span>{% endif %}</td>
       </tr>
+      {% else %}
+      <tr><td colspan="8" class="muted">No tool was called.</td></tr>
       {% endfor %}
     </tbody>
   </table>
 </section>
 
-<section class="agent-approve" data-testid="approve-write-step">
-  <div class="agent-approve-copy">
-    <span class="agent-lock" aria-hidden="true">{% include "_icon_lock.svg" %}</span>
-    <div>
-      <p class="agent-approve-title">Approve write step {{ run.approve_step }}?</p>
-      <p class="agent-approve-body muted">{{ run.approve_summary }}</p>
-    </div>
-  </div>
-  <div class="agent-approve-actions">
-    <form method="post" action="{{ url('/assistant/agent/' ~ run.run_id ~ '/stop') }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button class="btn btn-outline" type="submit" data-testid="stop-run">Stop run</button>
-    </form>
-    <form method="post" action="{{ url('/assistant/agent/' ~ run.run_id ~ '/approve') }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button class="btn btn-teal" type="submit" data-testid="approve-step">Approve step</button>
-    </form>
-  </div>
+<section class="card card--table" data-testid="agent-ledger">
+  <div class="card-head"><h2 class="card-title">Ledger — what actually changed</h2><span class="muted">audit entries written with this run's correlation id</span></div>
+  {% set L = p.ledger or {} %}
+  <p class="small">Cases created: <span class="mono" data-testid="ledger-cases">{% for c in L.cases_created or [] %}{{ c.case_id }} on {{ c.transfer_id }}{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}</span>
+   · Notifications queued: <span class="mono" data-testid="ledger-notifications">{% for n in L.notifications_created or [] %}{{ n.notification_id }} to {{ n.customer_id }}{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}</span></p>
+  <table class="table table--compact">
+    <thead><tr><th>Audit</th><th>Action</th><th>Entity</th><th>After</th></tr></thead>
+    <tbody>{% for a in L.audit or [] %}<tr><td class="mono">{{ a.audit_id }}</td><td class="mono">{{ a.action }}</td><td class="mono">{{ a.entity_id }}</td><td class="mono small">{{ a.after | tojson }}</td></tr>{% else %}<tr><td colspan="4" class="muted">No state changed.</td></tr>{% endfor %}</tbody>
+  </table>
 </section>
 
-<p class="muted agent-limits">{{ run.limits_note }}</p>
+<section class="card" data-testid="agent-memory">
+  <div class="card-head"><h2 class="card-title">Working memory</h2><span class="muted">pinned facts survive context reduction (local rule)</span></div>
+  <pre class="code" data-testid="agent-pinned">{{ p.memory.pinned | pretty }}</pre>
+  <table class="table table--compact">
+    <thead><tr><th>When</th><th>Source</th><th>Set</th><th>Was</th></tr></thead>
+    <tbody>{% for m in p.memory.log %}<tr><td class="mono small">{{ m.at }}</td><td class="small">{{ m.source }}</td><td class="mono small">{{ m.set | tojson }}</td><td class="mono small">{{ m.was }}</td></tr>{% else %}<tr><td colspan="4" class="muted">No memory updates logged.</td></tr>{% endfor %}</tbody>
+  </table>
+  {% if p.memory.history %}<details class="details"><summary>Earlier turns in this session ({{ p.memory.history | length }})</summary><pre class="code">{{ p.memory.history | pretty }}</pre></details>{% endif %}
+</section>
+
+<section class="card card--table" data-testid="agent-events">
+  <div class="card-head"><h2 class="card-title">Decision trace</h2><span class="muted">every model call and decision, in order</span></div>
+  <table class="table table--compact">
+    <thead><tr><th>#</th><th>Event</th><th>Detail</th></tr></thead>
+    <tbody>
+      {% for e in p.events %}
+      <tr><td class="mono">{{ e.seq }}</td><td class="mono small">{{ e.type }}{% if e.injected %}<br><span class="chip chip--fault">{{ e.injected }}</span>{% endif %}</td>
+        <td class="small">{% if e.type == "llm" %}{{ e.purpose }} · {{ e.model }} · {{ e.ms }} ms · {{ e.tokens }} tokens{% if not e.parsed_ok %} · <span class="text-fail">not valid JSON</span>{% endif %}<details class="details details--inline"><summary class="muted">raw</summary><pre class="code">{{ e.raw }}</pre></details>
+        {% elif e.type == "decision" %}<span class="mono">{{ e.decision | tojson }}</span>
+        {% else %}<span class="mono">{{ e | tojson }}</span>{% endif %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<details class="details"><summary>Tool registry in force ({{ p.registry_version }})</summary><pre class="code">{{ p.registry | pretty }}</pre></details>
 {% endblock %}

@@ -1,0 +1,11 @@
+{# Trainer: assign HO-6.5.3 / HO-6.5.4 cases to the course logins. #}
+<form method="post" action="{{ url('/lab/exercises/' ~ exercise.exercise_id ~ '/ho65/assign') }}" data-testid="ho65-assign-form" data-keep-scroll="ho65-trainer">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label class="field-label" for="ho65-assignments">One line per login: <span class="mono">p01: {{ ho65_cases[0].case_id }}, {{ ho65_cases[1].case_id }}</span></label>
+  <textarea class="field" id="ho65-assignments" name="assignments" rows="6" data-testid="ho65-assignments">{{ ho65_assign_text }}</textarea>
+  <div class="form-actions form-actions--split">
+    <button class="btn btn-outline btn-compact" type="submit" name="action" value="save" data-testid="ho65-assign-save">Save assignments</button>
+    <button class="btn btn-teal btn-compact" type="submit" name="action" value="auto" data-testid="ho65-assign-auto">Assign round-robin to all {{ ho65_logins | length }} logins</button>
+  </div>
+</form>
+{% if ho65_gaps %}<p class="notice notice-warn small" data-testid="ho65-gaps">Not assigned to anyone: {{ ho65_gaps | join(", ") }}</p>{% endif %}

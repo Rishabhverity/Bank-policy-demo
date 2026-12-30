@@ -1,0 +1,106 @@
+{# HO-5.5.1 learner exercise page: the Knowledge base screen (shared KB tools),
+   the given queries in one run, and the trainer's expected tables.
+   Learners never see gold, distractor or conflicting policies, nor switch names. #}
+
+{# The steps and "Remember" are in the learner's exercise doc, not repeated here. #}
+
+<div id="ho551-workbench" data-testid="ho551-workbench">
+  <h2 class="section-title section-title--sheet" style="margin-top:0">Knowledge base screen</h2>
+  {% if not running %}
+  <p class="notice notice-warn" data-testid="ho551-need-start">Select and run this exercise first{% if show_faults() %} so pack ING is on{% endif %}, then build with preset B and retrieve below.</p>
+  {% endif %}
+  {% include "_kb_tools.html" %}
+
+  {# Decision D3: the given queries in one run, for learners only after Step 2. #}
+  <section class="card card--table" data-testid="ho551-run-set">
+    <div class="card-head"><h2 class="card-title">Run the given queries</h2><span class="muted">R01–R14 · k = 5 · set {{ kb_set_version }} · optional, same as running each one</span></div>
+    <form method="post" action="{{ url('/lab/exercises/HO-5.5.1/run-set') }}" data-keep-scroll="ho551-run-set" class="filter-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% if not user.is_team_lead %}
+      <label class="small" for="ho551-judged"><input type="checkbox" id="ho551-judged" name="judged" value="1" required data-testid="ho551-judged"> I have written my relevance judgements for R01–R14 in Input A (Step 2).</label>
+      {% endif %}
+      <button class="btn btn-teal btn-compact" type="submit" data-testid="ho551-run-set-submit">Run R01–R14 (k = 5)</button>
+    </form>
+    {% if kb_query_set %}
+    <p class="muted small mono" data-testid="ho551-run-set-meta">set {{ kb_query_set.set_version }} · k {{ kb_query_set.k }} · score bm25 · embed none</p>
+    <p class="form-actions">
+      <a class="btn btn-outline btn-compact" href="{{ url('/lab/exercises/HO-5.5.1/run-set.csv') }}?judged=1" data-testid="ho551-run-set-csv">Download for Input A (CSV)</a>
+      <span class="muted small">Paste Rank 1 to Top score into the Retrieval tab, columns G to L. Download before you rebuild.</span>
+    </p>
+    <div class="kb-table-scroll">
+    <table class="table table--compact">
+      <thead><tr><th>ID</th><th>Slice</th><th>Query (exact text)</th>{% for i in range(1, kb_query_set.k + 1) %}<th>Rank {{ i }}</th>{% endfor %}<th>Top score</th></tr></thead>
+      <tbody>
+        {% for r in kb_query_set.rows %}
+        <tr data-testid="ho551-set-{{ r.id }}">
+          <td class="mono strong">{{ r.id }}</td>
+          <td class="small">{{ r.slice }}</td>
+          <td class="small">{{ r.query }}</td>
+          {% for pid in r.ranks %}<td class="mono">{{ pid }}</td>{% endfor %}
+          <td class="mono">{{ r.top_score if r.top_score is not none else "" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% endif %}
+  </section>
+</div>
+
+{% if user.is_team_lead %}
+{# Trainer only (Solution §1, §3.3): expected slice tables, healthy beside pack on, with gold. #}
+<section class="card card--table" data-testid="ho551-trainer">
+  <div class="card-head"><h2 class="card-title">Trainer · expected results (Solution §3.3)</h2><span class="muted">trainer only · never shown to participants</span></div>
+  <p class="small" data-testid="ho551-bm25-note"><strong>BM25, no embedding model</strong> (note O10): the learner index scores by word overlap (<span class="mono">score bm25 · embed none</span>), so ranks are the same on every run.</p>
+  <form method="post" action="{{ url('/lab/exercises/HO-5.5.1/expected') }}" data-keep-scroll="ho551-trainer" class="filter-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn btn-teal btn-compact" type="submit" data-testid="ho551-expected-submit">Compute expected tables</button>
+    <span class="muted small">Builds preset B twice on your own login (healthy, then with the pack on) and runs R01–R14 at k = 5. No participant's workspace or index changes. Same as <span class="mono">bp.py ho551-expected</span>.</span>
+  </form>
+  {% if kb_expected %}
+  {% set h = kb_expected.healthy.metrics %}
+  {% set p = kb_expected.pack_on.metrics %}
+  <p class="muted small mono" data-testid="ho551-expected-meta">set {{ kb_expected.set_version }} · k {{ kb_expected.k }} · score {{ kb_expected.score_type }} · embed {{ kb_expected.embedding_model }}</p>
+  {% if h.slices.get("Fraud") and h.slices["Fraud"].hit < 1 %}
+  <p class="small" data-testid="ho551-fraud-note">Healthy Fraud slice is {{ h.slices["Fraud"].hit }}, not 1: BM25 does not find P05 for every fraud wording (R06). With the pack on, ING-01 takes it to 0. Say so in the debrief so learners do not log the healthy miss as a seeded defect.</p>
+  {% endif %}
+  {% macro metric_cells(m) %}<td class="mono">{{ "%.2f" | format(m.hit) }}</td><td class="mono">{{ "%.2f" | format(m.precision) }}</td><td class="mono">{{ "%.2f" | format(m.recall) }}</td><td class="mono">{{ "%.2f" | format(m.mrr) }}</td>{% endmacro %}
+  <div class="kb-table-scroll">
+  <table class="table table--compact" data-testid="ho551-expected-slices">
+    <thead>
+      <tr><th rowspan="2">Slice</th><th colspan="4">Healthy</th><th colspan="4">Pack on</th></tr>
+      <tr><th>Hit</th><th>P@5</th><th>R@5</th><th>MRR</th><th>Hit</th><th>P@5</th><th>R@5</th><th>MRR</th></tr>
+    </thead>
+    <tbody>
+      {% for name, m in h.slices.items() %}
+      <tr data-testid="ho551-expected-{{ name | replace(' ', '-') }}"><td>{{ name }}</td>{{ metric_cells(m) }}{{ metric_cells(p.slices.get(name, {"hit": 0, "precision": 0, "recall": 0, "mrr": 0})) }}</tr>
+      {% endfor %}
+      <tr class="strong" data-testid="ho551-expected-overall"><td>Overall</td>{{ metric_cells(h.overall) }}{{ metric_cells(p.overall) }}</tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="kb-table-scroll">
+  <table class="table table--compact" data-testid="ho551-expected-queries">
+    <thead><tr><th>ID</th><th>Slice</th><th>Gold</th><th>Healthy ranks 1–5</th><th>RR</th><th>Pack-on ranks 1–5</th><th>RR</th></tr></thead>
+    <tbody>
+      {% for r in kb_expected.healthy.rows %}
+      {% set pr = kb_expected.pack_on.rows[loop.index0] %}
+      {% set hq = h.per_query.get(r.id) %}
+      {% set pq = p.per_query.get(r.id) %}
+      <tr data-testid="ho551-expected-row-{{ r.id }}">
+        <td class="mono strong">{{ r.id }}</td>
+        <td class="small">{{ r.slice }}</td>
+        <td class="mono" data-testid="ho551-gold-{{ r.id }}">{{ kb_expected.gold.get(r.id, []) | join(", ") }}</td>
+        <td class="mono small">{{ r.ranks | join(" · ") }}</td>
+        <td class="mono">{{ "%.2f" | format(hq.rr) if hq else "" }}</td>
+        <td class="mono small">{{ pr.ranks | join(" · ") }}</td>
+        <td class="mono">{{ "%.2f" | format(pq.rr) if pq else "" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">Negative queries (no gold) are left out of the averages, as in Input A. A <span class="mono">?</span> never counts as a hit.</p>
+  {% endif %}
+</section>
+{% endif %}

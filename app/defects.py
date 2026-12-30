@@ -10,9 +10,10 @@ from dataclasses import dataclass
 
 from app.config import get_settings
 
-# Book section 32 uses SD-01…; these two demos are enough to prove the switchboard.
-SD_01_WRONG_RECOVERY_WINDOW = "SD-01"
-SD_02_LOW_APPROVAL_THRESHOLD = "SD-02"
+# Global business-rule defects. Ids are named after the rule they break; SD-xx is
+# reserved for the book V1.3 §32 catalogue. Surface faults live in app.genai.faults.
+BR04_WINDOW_60_DAYS = "BR-04.window_60_days"
+BR07_THRESHOLD_5000 = "BR-07.threshold_5000"
 
 
 @dataclass(frozen=True)
@@ -23,13 +24,13 @@ class DefectSpec:
 
 
 REGISTRY: dict[str, DefectSpec] = {
-    SD_01_WRONG_RECOVERY_WINDOW: DefectSpec(
-        SD_01_WRONG_RECOVERY_WINDOW,
+    BR04_WINDOW_60_DAYS: DefectSpec(
+        BR04_WINDOW_60_DAYS,
         "Wrong recovery window",
         "BR-04 compares settlements against 60 days instead of 90.",
     ),
-    SD_02_LOW_APPROVAL_THRESHOLD: DefectSpec(
-        SD_02_LOW_APPROVAL_THRESHOLD,
+    BR07_THRESHOLD_5000: DefectSpec(
+        BR07_THRESHOLD_5000,
         "Low approval threshold",
         "BR-07 treats 5,000 EUR as the team-lead approval threshold instead of 10,000.",
     ),

@@ -12,12 +12,14 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
+from app.config import get_settings
+
 revision: str = "0002_case_decision"
 down_revision: str | None = "0001_phase_a"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-SCHEMA = "bankpolicy"
+SCHEMA = get_settings().db_schema  # BP_DB_SCHEMA
 
 
 def upgrade() -> None:

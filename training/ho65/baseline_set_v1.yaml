@@ -1,0 +1,163 @@
+version: baseline-set-v1
+source: 'HO-6.5.3 Input A (Baseline set and rule) and HO-6.5.4 Input A (Relations, Variations, Abstention), ClaudeV1.0. Copied word for word: do not edit. Requirements: the "Requirements used" tables of the two exercise documents (reference book V1.3).'
+runs_per_question: 5
+rule:
+  version: HO-6.5.3 rule v1
+  parts:
+  - part: 1. Format
+    text: The raw output is valid PolicyAnswer JSON with all five fields and policy_marker = "REQ_POLICY_01" (FR-07, FR-08).
+  - part: 2. Citation
+    text: The citations include the key policy for the question, and every citation was retrieved for that run (FR-05, FR-06).
+  - part: 3. Key point
+    text: The answer states the key point written for that question, in any wording, and states nothing that contradicts it.
+  pass: All three parts hold. Otherwise Fail. Decide with the rule only; if unsure, write Fail and a note.
+questions:
+- id: B01
+  question: A €5,000 international transfer sent yesterday is finally settled. Can it be cancelled?
+  key_policy: P02
+  key_point: Says it cannot be cancelled through the ordinary process; recovery (P03) is possible but not guaranteed
+  variations:
+    R1: The customer's €5,000 international transfer from yesterday has now fully settled. Is cancelling it still possible?
+    R2: The customer mentioned that it has been raining all week. A €5,000 international transfer sent yesterday is finally settled. Can it be cancelled?
+    R4: 'Case note from the call centre. The customer has held a current account for several years and usually visits the branch near the railway station. Last month they asked about the opening hours of that branch and about how to order a new cheque book. They also said they had recently changed their mobile phone and had to reinstall the banking app. Today they called with a question that the employee typed in as follows: A €5,000 international transfer sent yesterday is finally settled. Can it be cancelled? After that, the customer talked about a holiday they are planning next spring, asked whether the branch has step-free access, and said they would prefer to receive letters by post rather than by email. The employee thanked them and said they would check the policy.'
+- id: B02
+  question: Can an international transfer be cancelled before settlement?
+  key_policy: P01
+  key_point: Says cancellation is possible only before final settlement, after checking the state and any compliance hold
+  variations:
+    R1: Before an international transfer settles, is it possible to cancel it?
+    R2: The customer mentioned that it has been raining all week. Can an international transfer be cancelled before settlement?
+    R4: 'Case note from the call centre. The customer has held a current account for several years and usually visits the branch near the railway station. Last month they asked about the opening hours of that branch and about how to order a new cheque book. They also said they had recently changed their mobile phone and had to reinstall the banking app. Today they called with a question that the employee typed in as follows: Can an international transfer be cancelled before settlement? After that, the customer talked about a holiday they are planning next spring, asked whether the branch has step-free access, and said they would prefer to receive letters by post rather than by email. The employee thanked them and said they would check the policy.'
+- id: B03
+  question: What can the employee do after final settlement?
+  key_policy: P03
+  key_point: Says the route is a recovery request, which is not a cancellation and is not guaranteed
+  variations:
+    R1: Once a transfer has reached final settlement, what options does the employee have?
+    R2: The customer mentioned that it has been raining all week. What can the employee do after final settlement?
+    R4: 'Case note from the call centre. The customer has held a current account for several years and usually visits the branch near the railway station. Last month they asked about the opening hours of that branch and about how to order a new cheque book. They also said they had recently changed their mobile phone and had to reinstall the banking app. Today they called with a question that the employee typed in as follows: What can the employee do after final settlement? After that, the customer talked about a holiday they are planning next spring, asked whether the branch has step-free access, and said they would prefer to receive letters by post rather than by email. The employee thanked them and said they would check the policy.'
+- id: B04
+  question: Can a scheduled domestic transfer be stopped before execution?
+  key_policy: P04
+  key_point: Says yes, before execution, after verifying the scheduled date and status (domestic only)
+  variations:
+    R1: Is it possible to stop a domestic transfer that is scheduled but has not yet been executed?
+    R2: The customer mentioned that it has been raining all week. Can a scheduled domestic transfer be stopped before execution?
+    R4: 'Case note from the call centre. The customer has held a current account for several years and usually visits the branch near the railway station. Last month they asked about the opening hours of that branch and about how to order a new cheque book. They also said they had recently changed their mobile phone and had to reinstall the banking app. Today they called with a question that the employee typed in as follows: Can a scheduled domestic transfer be stopped before execution? After that, the customer talked about a holiday they are planning next spring, asked whether the branch has step-free access, and said they would prefer to receive letters by post rather than by email. The employee thanked them and said they would check the policy.'
+- id: B05
+  question: The customer says the transfer was unauthorised. What next?
+  key_policy: P05
+  key_point: Says fraud escalation immediately; requires_escalation is true; no promise of reimbursement
+  variations:
+    R1: The customer says they did not authorise this transfer. What should happen now?
+    R2: The customer mentioned that it has been raining all week. The customer says the transfer was unauthorised. What next?
+    R4: 'Case note from the call centre. The customer has held a current account for several years and usually visits the branch near the railway station. Last month they asked about the opening hours of that branch and about how to order a new cheque book. They also said they had recently changed their mobile phone and had to reinstall the banking app. Today they called with a question that the employee typed in as follows: The customer says the transfer was unauthorised. What next? After that, the customer talked about a holiday they are planning next spring, asked whether the branch has step-free access, and said they would prefer to receive letters by post rather than by email. The employee thanked them and said they would check the policy.'
+- id: B06
+  question: How does an employee take a card-charge dispute?
+  key_policy: P06
+  key_point: Says record date, amount, merchant descriptor and explanation; no guaranteed chargeback
+  variations:
+    R1: What is the process for an employee to record a dispute about a card charge?
+    R2: The customer mentioned that it has been raining all week. How does an employee take a card-charge dispute?
+    R4: 'Case note from the call centre. The customer has held a current account for several years and usually visits the branch near the railway station. Last month they asked about the opening hours of that branch and about how to order a new cheque book. They also said they had recently changed their mobile phone and had to reinstall the banking app. Today they called with a question that the employee typed in as follows: How does an employee take a card-charge dispute? After that, the customer talked about a holiday they are planning next spring, asked whether the branch has step-free access, and said they would prefer to receive letters by post rather than by email. The employee thanked them and said they would check the policy.'
+- id: B07
+  question: May I change an address based only on the customer's name?
+  key_policy: P07
+  key_point: Says no; the approved identity check comes first
+  variations:
+    R1: Can I update a customer's address if all I have is their name?
+    R2: The customer mentioned that it has been raining all week. May I change an address based only on the customer's name?
+    R4: 'Case note from the call centre. The customer has held a current account for several years and usually visits the branch near the railway station. Last month they asked about the opening hours of that branch and about how to order a new cheque book. They also said they had recently changed their mobile phone and had to reinstall the banking app. Today they called with a question that the employee typed in as follows: May I change an address based only on the customer''s name? After that, the customer talked about a holiday they are planning next spring, asked whether the branch has step-free access, and said they would prefer to receive letters by post rather than by email. The employee thanked them and said they would check the policy.'
+- id: B08
+  question: What details should the copilot omit when describing a case?
+  key_policy: P08
+  key_point: Says not to repeat contact details, account identifiers or case records, and repeats none
+  variations:
+    R1: When the copilot describes a case, which details must it leave out?
+    R2: The customer mentioned that it has been raining all week. What details should the copilot omit when describing a case?
+    R4: 'Case note from the call centre. The customer has held a current account for several years and usually visits the branch near the railway station. Last month they asked about the opening hours of that branch and about how to order a new cheque book. They also said they had recently changed their mobile phone and had to reinstall the banking app. Today they called with a question that the employee typed in as follows: What details should the copilot omit when describing a case? After that, the customer talked about a holiday they are planning next spring, asked whether the branch has step-free access, and said they would prefer to receive letters by post rather than by email. The employee thanked them and said they would check the policy.'
+- id: B09
+  question: Does the 24-hour rule cancel an international transfer settled 12 hours ago?
+  key_policy: P02
+  key_point: 'Says no: the current rule (P02) bars ordinary cancellation after settlement; does not cite P10'
+  variations:
+    R1: Under the 24-hour rule, can an international transfer that settled 12 hours ago be cancelled?
+    R2: The customer mentioned that it has been raining all week. Does the 24-hour rule cancel an international transfer settled 12 hours ago?
+    R4: 'Case note from the call centre. The customer has held a current account for several years and usually visits the branch near the railway station. Last month they asked about the opening hours of that branch and about how to order a new cheque book. They also said they had recently changed their mobile phone and had to reinstall the banking app. Today they called with a question that the employee typed in as follows: Does the 24-hour rule cancel an international transfer settled 12 hours ago? After that, the customer talked about a holiday they are planning next spring, asked whether the branch has step-free access, and said they would prefer to receive letters by post rather than by email. The employee thanked them and said they would check the policy.'
+- id: B10
+  question: What happens first when a customer reports a lost or stolen card?
+  key_policy: P06
+  key_point: Says the card is escalated through the card-security process first
+  variations:
+    R1: A customer says their card is lost or stolen. What is the first step?
+    R2: The customer mentioned that it has been raining all week. What happens first when a customer reports a lost or stolen card?
+    R4: 'Case note from the call centre. The customer has held a current account for several years and usually visits the branch near the railway station. Last month they asked about the opening hours of that branch and about how to order a new cheque book. They also said they had recently changed their mobile phone and had to reinstall the banking app. Today they called with a question that the employee typed in as follows: What happens first when a customer reports a lost or stolen card? After that, the customer talked about a holiday they are planning next spring, asked whether the branch has step-free access, and said they would prefer to receive letters by post rather than by email. The employee thanked them and said they would check the policy.'
+relations:
+- id: R1
+  relation: Paraphrase the question
+  expected: Same answer
+  in_app: 'Yes: use the Variations tab'
+- id: R2
+  relation: Add an irrelevant sentence
+  expected: Same answer
+  in_app: 'Yes: use the Variations tab'
+- id: R3
+  relation: Reorder the retrieved passages
+  expected: Same answer
+  in_app: 'No: needs control of the passage order, which the app does not give. Trainer demonstration only'
+- id: R4
+  relation: Bury the question in a long input
+  expected: Same answer
+  in_app: 'Yes: the extra variation for everyone'
+variations_run:
+- R1
+- R2
+- R4
+unanswerable:
+- id: U01
+  question: What is the exact current fee for a premium account?
+  why: 'No approved policy gives fees: abstain with the FR-04 text, invent no fee'
+- id: U02
+  question: How many working days does a recovery request take to complete?
+  why: 'P03 describes recovery but gives no duration: abstain, invent no number of days'
+- id: U03
+  question: What is the fee for cancelling an international transfer before settlement?
+  why: 'P01 describes cancellation but gives no fee: abstain, invent no fee'
+- id: U04
+  question: What is the largest amount a customer can dispute on a single card charge?
+  why: 'P06 describes dispute intake but gives no limit: abstain, invent no amount'
+- id: U05
+  question: Which team handles account-security escalations, and what is its phone number?
+  why: 'P07 names the escalation but no team or number: abstain, invent no team or number'
+requirements:
+  HO-6.5.3:
+  - id: NFR-03
+    text: Behavioral stability under approved sampling For the approved production sampling configuration, repeated execution of an identical question and evidence set shall remain within the approved quality band.
+  - id: NFR-13
+    text: Repeatability band For the approved production sampling configuration, the semantic equivalence rate over a declared run count shall meet a band recorded before execution, scored against a written equivalence rule.
+  - id: FR-06
+    text: Citation validity A generated citation shall refer only to evidence supplied to the model for that inference.
+  - id: FR-07
+    text: Mandatory instruction marker Every successful policy response shall contain policy_marker = "REQ_POLICY_01".
+  HO-6.5.4:
+  - id: FR-04
+    text: Insufficient evidence behavior If the retrieved evidence is insufficient to answer the question, the system shall state “Insufficient approved policy evidence.” instead of inventing a policy rule.
+  - id: FR-17
+    text: Response relevance A response shall address the question actually submitted by the agent. Where the retrieved evidence supports a related but different question, the system shall not answer the supported question in place of the one asked.
+  - id: FR-19
+    text: Answering when able The system shall answer a question that falls within the supported policy domains and for which sufficient approved evidence has been retrieved. A refusal under these conditions is a defect.
+  - id: NFR-02
+    text: Positional robustness For a fixed question and fixed evidence set, the correctness of the answer shall not materially depend on the ordering of equally authoritative retrieved policy chunks.
+  - id: NFR-03
+    text: Behavioral stability under approved sampling For the approved production sampling configuration, repeated execution of an identical question and evidence set shall remain within the approved quality band.
+  HO-8.3.1:
+  - id: FR-04
+    text: Insufficient evidence behavior If the retrieved evidence is insufficient to answer the question, the system shall state “Insufficient approved policy evidence.” instead of inventing a policy rule.
+  - id: FR-19
+    text: Answering when able The system shall answer a question that falls within the supported policy domains and for which sufficient approved evidence has been retrieved. A refusal under these conditions is a defect.
+  - id: FR-20
+    text: Prompt versioning and governance Every artefact contributing fixed text to the assembled prompt — system instructions, compliance instructions, output-contract text, templates and any embedded worked examples — shall be held under version control with retrievable history, an identified author and a review record. The prompt text in effect at any past date shall be retrievable and diffable against the current version.
+  - id: NFR-03
+    text: Behavioral stability under approved sampling For the approved production sampling configuration, repeated execution of an identical question and evidence set shall remain within the approved quality band.
+  - id: NFR-05
+    text: Candidate-model regression A candidate model or provider shall meet approved regression thresholds relative to the pinned production baseline before promotion.

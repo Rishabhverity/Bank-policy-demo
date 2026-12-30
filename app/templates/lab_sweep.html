@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block body_class %}app-body lab-body{% endblock %}
+{% set lab_tab = "retrieval" %}
+
+{% block title %}Sweep {{ record.run_id }} · Training Lab{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url('/lab') }}">Training Lab</a><span aria-hidden="true">/</span><a href="{{ url('/lab/retrieval') }}">Retrieval evaluation</a><span aria-hidden="true">/</span><span class="breadcrumb-current">Sweep {{ record.run_id }}</span></nav>
+<header class="page-head page-head--split">
+  <div>
+    <h1 class="page-title">Top-k sweep {{ record.run_id }}</h1>
+    <p class="page-meta muted mono">corpus {{ sweep.workspace.corpus_id }}{% if show_faults() %} · faults {{ sweep.workspace.faults_active | join(", ") or "none" }}{% endif %} · {{ sweep.eval_set_version }}</p>
+  </div>
+  <a class="btn btn-outline" href="{{ url('/lab/runs/' ~ record.run_id ~ '/export.json') }}">Export (JSON)</a>
+</header>
+{% include "_lab_nav.html" %}
+
+<section class="card">
+  <div class="card-head"><h2 class="card-title">Comparison criteria</h2><span class="muted mono">declared {{ sweep.criteria_declared_at }}</span></div>
+  <p data-testid="sweep-criteria-recorded">{{ sweep.criteria }}</p>
+</section>
+
+<section class="card card--table" data-testid="sweep-results">
+  <table class="table">
+    <thead><tr><th>k</th><th>hit@k</th><th>MRR</th><th>Mean prompt tokens</th><th>Answered</th><th>Claim-support rate</th><th>Runs</th></tr></thead>
+    <tbody>
+      {% for r in sweep.results %}
+      <tr data-testid="sweep-k-{{ r.k }}">
+        <td class="mono strong">{{ r.k }}</td>
+        <td class="mono">{{ r.hit_rate }}</td>
+        <td class="mono">{{ r.mrr }}</td>
+        <td class="mono">{{ r.mean_prompt_tokens }}</td>
+        <td class="mono">{{ r.answered }} / {{ r.runs | length }}</td>
+        <td class="mono">{{ r.claim_support_rate if r.claim_support_rate is not none else "—" }}</td>
+        <td class="mono small">{% for run in r.runs %}<a href="{{ url('/assistant/runs/' ~ run.run_id) }}">{{ run.question_id }}</a> {% endfor %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted small">Claim-support rate: share of answer claims whose wording overlaps the cited evidence by at least half — a screening number, not a grounding verdict. Open the runs to judge.</p>
+</section>
+{% endblock %}

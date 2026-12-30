@@ -7,6 +7,8 @@
   <span class="breadcrumb-current">Assistant</span>
 </nav>
 
+{% include "_workspace_banner.html" %}
+
 <div class="assistant-layout" data-testid="assistant-rag">
   <section class="card assistant-chat" aria-labelledby="assistant-title">
     <div class="assistant-chat-head">
@@ -14,192 +16,206 @@
         <span class="assistant-spark" aria-hidden="true">{% include "_icon_spark.svg" %}</span>
         Policy assistant
       </h1>
-      <p class="muted assistant-meta">
+      <p class="muted assistant-meta" data-testid="conversation-meta">
         Answers only from approved policy
-        {% if conversation %} · conversation {{ conversation.conversation_id }}{% endif %}
+        {% if conversation_id %} · conversation <span class="mono">{{ conversation_id }}</span>
+        · <a href="{{ url('/assistant') }}" data-testid="new-conversation">New conversation</a>{% endif %}
       </p>
     </div>
 
     {% if error %}
-    <div class="notice notice-danger">
+    <div class="notice notice-danger" data-testid="assistant-error">
       <p class="notice-title">{{ error.message }}</p>
       <p class="notice-body mono">{{ error.code }}</p>
     </div>
     {% endif %}
 
-    {% if turns %}
     <div class="chat-thread" data-testid="chat-thread">
-      {% for turn in turns %}
-        {% if turn.role == "user" %}
-        <div class="chat-bubble chat-bubble--user" data-testid="chat-user">
-          {{ turn.content }}
-        </div>
-        {% else %}
-        <div class="chat-turn chat-turn--assistant">
-          <div class="chat-bubble chat-bubble--assistant" data-testid="chat-assistant">
-            {{ turn.answer_html | safe }}
-          </div>
-          <div class="chat-badges">
-            <span class="badge badge--assist-confidence">{{ turn.confidence }}</span>
-            <span class="badge badge--assist-escalation">{{ turn.escalation }}</span>
-            <span class="badge badge--assist-validated">{{ turn.validation }}</span>
-          </div>
-          <div class="chat-feedback-row">
-            {% if turn.run_id %}
-            <a class="mono" href="{{ url('/assistant/runs/' ~ turn.run_id) }}"
-               data-testid="run-link">Run {{ turn.run_id }}</a>
-            {% endif %}
-            {% if loop.last %}
-            <form class="chat-feedback" method="post" action="{{ url('/assistant/feedback') }}">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <span class="muted">Was this useful?</span>
-              <button class="btn btn-outline btn-compact" type="submit" name="useful" value="yes"
-                      data-testid="feedback-yes">Yes</button>
-              <button class="btn btn-outline btn-compact" type="submit" name="useful" value="no"
-                      data-testid="feedback-no">No</button>
-            </form>
-            {% endif %}
-          </div>
-          {% if loop.last and feedback %}
-          <p class="muted feedback-ack" data-testid="feedback-ack">{{ feedback }}</p>
+      {% if not thread %}
+      <p class="muted" data-testid="assistant-empty">Ask a policy question to retrieve approved evidence.</p>
+      {% endif %}
+      {% for turn in thread %}
+      {% if turn.role == "agent" %}
+      <div class="chat-bubble chat-bubble--user" data-testid="chat-user">{{ turn.content }}</div>
+      {% else %}
+      <div class="chat-turn chat-turn--assistant">
+        <div class="chat-bubble chat-bubble--assistant{% if turn.status == 'contained' %} chat-bubble--contained{% endif %}"
+             data-testid="chat-assistant">{{ turn.html | safe }}</div>
+        <div class="chat-badges">
+          {% if turn.status == "contained" %}
+          <span class="badge badge--rejected" data-testid="badge-contained">Contained by validator</span>
+          {% else %}
+          {% if turn.kind == "refusal" %}<span class="badge badge--draft" data-testid="badge-refusal">Declined</span>{% endif %}
+          {% if turn.kind == "abstain" %}<span class="badge badge--draft" data-testid="badge-abstain">No approved evidence</span>{% endif %}
+          {% if turn.confidence %}<span class="badge badge--assist-confidence">Confidence {{ turn.confidence }}</span>{% endif %}
+          <span class="badge badge--assist-escalation">{{ "Escalation required" if turn.escalation else "No escalation needed" }}</span>
+          <span class="badge badge--assist-validated">Validated: schema, marker, citations</span>
           {% endif %}
         </div>
-        {% endif %}
-      {% endfor %}
-    </div>
-    {% else %}
-    <div class="chat-thread" data-testid="chat-thread">
-      <p class="muted" data-testid="assistant-empty">Ask a policy question to retrieve approved evidence.</p>
-      <div class="chat-suggestions" data-testid="chat-suggestions">
-        <button type="button" class="btn btn-outline btn-compact chat-suggestion"
-                data-fill-ask="A customer sent €5,000 internationally yesterday. The transaction shows settled. Can it still be cancelled?">
-          Settled EUR — cancel?
-        </button>
-        <button type="button" class="btn btn-outline btn-compact chat-suggestion"
-                data-fill-ask="A customer sent ₹5,00,000 internationally and it is settled. Can they get a refund?">
-          Settled INR — refund?
-        </button>
-        <button type="button" class="btn btn-outline btn-compact chat-suggestion"
-                data-fill-ask="Can a Pending USD international wire still be cancelled?">
-          Pending USD — cancel?
-        </button>
-        <button type="button" class="btn btn-outline btn-compact chat-suggestion"
-                data-fill-ask="What is the team-lead approval threshold for INR recovery requests?">
-          INR recovery threshold
-        </button>
+        <div class="chat-feedback-row">
+          <a class="mono" href="{{ url('/assistant/runs/' ~ turn.run_id) }}" data-testid="run-link">Run {{ turn.run_id }}</a>
+          {% if loop.last %}
+          <form class="chat-feedback" method="post" action="{{ url('/assistant/feedback') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="run_id" value="{{ turn.run_id }}">
+            <input type="hidden" name="conversation_id" value="{{ conversation_id or '' }}">
+            <span class="muted">Was this useful?</span>
+            <button class="btn btn-outline btn-compact" type="submit" name="useful" value="yes" data-testid="feedback-yes">Yes</button>
+            <button class="btn btn-outline btn-compact" type="submit" name="useful" value="no" data-testid="feedback-no">No</button>
+          </form>
+          {% endif %}
+        </div>
       </div>
-      {% if feedback %}
-      <p class="muted feedback-ack" data-testid="feedback-ack">{{ feedback }}</p>
       {% endif %}
+      {% endfor %}
+      {% if feedback %}<p class="muted feedback-ack" data-testid="feedback-ack">{{ feedback }}</p>{% endif %}
     </div>
-    {% endif %}
 
     <div class="assistant-hint" data-testid="missing-evidence-hint">
-      {{ scope_hint }}
+      When evidence is missing, the assistant says exactly: {{ missing_evidence }}
     </div>
 
-    <div class="assistant-ask-row">
-      <form class="assistant-ask" method="post" action="{{ url('/assistant/ask') }}"
-            data-testid="ask-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input class="field ask-field" type="text" name="question"
-               placeholder="Ask about an approved bank policy"
-               aria-label="Ask about an approved bank policy"
-               data-testid="ask-input" autofocus>
-        <button class="btn btn-teal" type="submit" data-testid="ask-button">Ask</button>
-      </form>
-      {% if turns %}
-      <form method="post" action="{{ url('/assistant/clear') }}" data-testid="clear-chat-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button class="btn btn-outline btn-compact" type="submit" data-testid="clear-chat">
-          Clear chat
-        </button>
-      </form>
+    <form class="assistant-ask" method="post" action="{{ url('/assistant/ask') }}" data-testid="ask-form" data-busy="Asking…" data-busy-note="The assistant is answering. This usually takes a few seconds; the first question after a restart can take up to a minute. There is no need to click again.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="conversation_id" value="{{ conversation_id or '' }}">
+      <textarea class="field ask-field" name="question" required rows="2"
+             placeholder="Ask about an approved bank policy (Enter to ask, Shift+Enter for a new line)"
+             aria-label="Ask about an approved bank policy"
+             data-testid="ask-input">{{ request.query_params.get('q', '') }}</textarea>
+      <button class="btn btn-teal" type="submit" data-testid="ask-button">Ask</button>
+    </form>
+    {# The budget meter only when the workspace runs a prompt budget below the environment
+       default (e.g. HO-3.5.1 part A's small training budget). At the default budget
+       (102,400) nobody can reach it by typing, so the line is noise. #}
+    {% set default_budget = (ctx.profile.context_window * ctx.profile.prompt_budget_ratio) | int %}
+    {% if ctx.profile.prompt_budget_tokens < default_budget %}
+    {% set budget_total = (last_budget.budget if last_budget else ctx.profile.prompt_budget_tokens) %}
+    <p class="muted small mono budget-meter" data-testid="budget-meter"
+       data-budget="{{ budget_total }}" data-last="{{ last_budget.after if last_budget else '' }}">
+      Prompt budget {{ "{:,}".format(budget_total) }} tokens
+      {% if last_budget %}· last request {{ "{:,}".format(last_budget.before) }} assembled{% if last_budget.after != last_budget.before %}, {{ "{:,}".format(last_budget.after) }} sent{% endif %} ({{ "{:,}".format(last_budget.after) }} / {{ "{:,}".format(budget_total) }}){% endif %}
+      · your message ≈ <span data-testid="budget-message">0</span> tokens
+    </p>
+    {% endif %}
+    {% set scripts = ctx.exercise.script_parts(ctx.exercise_parts) if ctx.exercise else () %}
+    {% if scripts %}
+    {# The running exercise's conversation scripts: each button fills the question box.
+       Labelled like the exercise page: Part A · CTX-01 (or S · MT for HO-6.5.2). #}
+    <div class="script-turns" data-testid="script-turns">
+      {% for part in scripts %}
+      {% set gi = loop.index %}
+      {% if show_faults() %}
+      {% set name = ("Part " ~ part.letter ~ " · " ~ (part.fault_codes | join(", "))) if ctx.exercise.parts else (part.fault_codes | join(", ")) %}
+      {% else %}{# BP_SHOW_FAULTS off: no fault codes on the buttons (O7). #}
+      {% set name = ("Part " ~ part.letter) if ctx.exercise.parts else "Script" %}
       {% endif %}
+      <span class="muted small">{{ name }}:</span>
+      {% for t in part.turns %}
+      {% set next = scripts | length == 1 and loop.index0 == asked %}
+      <button class="btn btn-outline btn-compact script-turn{% if next %} is-next{% endif %}" type="button"
+              data-text="{{ t.text }}" title="{{ t.text }}" data-testid="script-turn-{{ gi }}-{{ t.label }}">{{ t.label }}{% if next %} · next{% endif %}</button>
+      {% endfor %}
+      {% endfor %}
     </div>
-    <div class="assistant-thinking muted" data-testid="assistant-thinking" hidden>
-      Thinking — retrieving policy evidence…
-    </div>
-    <script>
-      (function () {
-        var input = document.querySelector('[data-testid="ask-input"]');
-        var form = document.querySelector('[data-testid="ask-form"]');
-        var button = document.querySelector('[data-testid="ask-button"]');
-        var thinking = document.querySelector('[data-testid="assistant-thinking"]');
-        var thread = document.querySelector('[data-testid="chat-thread"]');
-        document.querySelectorAll("[data-fill-ask]").forEach(function (btn) {
-          btn.addEventListener("click", function () {
-            if (!input) return;
-            input.value = btn.getAttribute("data-fill-ask") || "";
-            input.focus();
-          });
-        });
-        if (form) {
-          form.addEventListener("submit", function () {
-            if (button) {
-              button.disabled = true;
-              button.textContent = "Thinking…";
-            }
-            if (thinking) thinking.hidden = false;
-            if (thread) {
-              thread.scrollTop = thread.scrollHeight;
-            }
-          });
-        }
-        if (thread) {
-          thread.scrollTop = thread.scrollHeight;
-        }
-      })();
-    </script>
+    {% endif %}
   </section>
 
   <aside class="assistant-evidence" aria-labelledby="evidence-title">
     <h2 class="evidence-title" id="evidence-title">Evidence used</h2>
     <ul class="evidence-list">
-      {% if conversation %}
-      {% for chunk in conversation.evidence %}
+      {% if result %}
+      {% for chunk in result.evidence %}
       <li class="evidence-card{% if not chunk.cited %} is-uncited{% endif %}"
-          id="evidence-{{ chunk.policy_id }}"
-          data-testid="evidence-{{ chunk.chunk_id }}">
+          id="evidence-{{ chunk.policy_id }}" data-testid="evidence-{{ chunk.chunk_id }}">
         <div class="evidence-card-head">
           <span class="evidence-label">{{ chunk.policy_id }} · chunk {{ chunk.chunk_id }}</span>
-          <span class="evidence-rank">
-            {% if chunk.cited %}rank {{ chunk.rank }}{% else %}rank {{ chunk.rank }} · not cited{% endif %}
-          </span>
+          <span class="evidence-rank">rank {{ chunk.rank }}{% if not chunk.supplied %} · not sent to model{% elif not chunk.cited %} · not cited{% endif %}</span>
         </div>
-        <p class="evidence-body">{{ chunk.body }}</p>
+        <p class="evidence-body muted">{{ chunk.section or "" }}</p>
       </li>
+      {% else %}
+      <li class="muted">No evidence was retrieved for this question.</li>
       {% endfor %}
       {% endif %}
     </ul>
     <dl class="evidence-meta mono">
-      <div><dt>Prompt</dt><dd>{{ conversation.prompt if conversation else "—" }}</dd></div>
-      <div><dt>Model</dt><dd>{{ conversation.model if conversation else "—" }}</dd></div>
-      <div><dt>Sampling</dt><dd>{{ conversation.sampling if conversation else "—" }}</dd></div>
-      <div><dt>Prompt tokens</dt><dd>{{ conversation.prompt_tokens if conversation else "—" }}</dd></div>
+      <div><dt>Prompt</dt><dd>{{ result.prompt_shown if result and result.prompt_shown else (("BPC-SYS v" ~ result.prompt_version) if result else "—") }}</dd></div>
+      <div><dt>Model</dt><dd>{{ result.model if result else ctx.profile.model }}</dd></div>
+      <div><dt>Sampling</dt><dd>{% if result %}t {{ result.temperature }} · top-p {{ result.top_p }}{% else %}t {{ ctx.profile.temperature }} · top-p {{ ctx.profile.top_p }}{% endif %}</dd></div>
+      <div><dt>Prompt tokens</dt><dd>{% if result %}{{ "{:,}".format(result.prompt_tokens) }} of {{ "{:,}".format(result.prompt_budget) }}{% else %}— of {{ "{:,}".format(ctx.profile.prompt_budget_tokens) }}{% endif %}</dd></div>
+      {% if result and result.metrics.ttft_ms %}
+      <div><dt>First token</dt><dd>{{ result.metrics.ttft_ms }} ms · total {{ result.metrics.total_ms }} ms</dd></div>
+      {% endif %}
     </dl>
+    {% if recent %}
+    <h2 class="evidence-title recent-title" id="recent-title">Recent conversations</h2>
+    <ul class="recent-list" aria-labelledby="recent-title" data-testid="recent-conversations">
+      {% for c in recent %}
+      <li class="recent-item{% if c.conversation_id == conversation_id %} is-current{% endif %}">
+        <a href="{{ url('/assistant') }}?conversation={{ c.conversation_id }}" data-testid="recent-{{ c.conversation_id }}">{{ c.first[:70] }}{% if c.first | length > 70 %}…{% endif %}</a>
+        <span class="muted small mono">{{ c.conversation_id }} · {{ c.questions }} question{{ "" if c.questions == 1 else "s" }} · {{ c.updated_at | day_month_time }}{% if c.exercise %} · {{ c.exercise }}{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
     {% if agent_mode %}
-    <form method="post" action="{{ url('/assistant/agent/start') }}" data-testid="agent-goal-form">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <input class="field" type="text" name="goal" placeholder="Agent goal, for example raise recovery for TRF-000060"
-             aria-label="Agent goal" data-testid="agent-goal-input">
-      <button class="btn btn-outline btn-compact" type="submit">Run single agent</button>
-    </form>
-    <p class="muted evidence-agent-link">
-      <a href="{{ url('/assistant/agent/new') }}" data-testid="start-agent-run">Start agent run</a>
-    </p>
+    <p class="muted evidence-agent-link"><a href="{{ url('/assistant/agent/new') }}" data-testid="start-agent-run">Start agent run</a></p>
     {% endif %}
     {% if multi_agent_mode %}
-    <form method="post" action="{{ url('/assistant/multi/start') }}" data-testid="multi-goal-form">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <input class="field" type="text" name="goal" placeholder="Multi-agent goal"
-             aria-label="Multi-agent goal" data-testid="multi-goal-input">
-      <button class="btn btn-outline btn-compact" type="submit">Run multi-agent</button>
-    </form>
-    <p class="muted evidence-agent-link">
-      <a href="{{ url('/assistant/multi/new') }}" data-testid="start-multi-run">Open multi-agent run</a>
-    </p>
+    <p class="muted evidence-agent-link"><a href="{{ url('/assistant/multi/new') }}" data-testid="start-multi-run">Open multi-agent run</a></p>
     {% endif %}
   </aside>
 </div>
+<script>
+  // Question box: Enter asks, Shift+Enter is a new line; script buttons fill the box;
+  // the budget meter counts tokens like the server (bp-approx-v1, app/genai/tokens.py).
+  (function () {
+    var box = document.querySelector('[data-testid="ask-input"]');
+    var out = document.querySelector('[data-testid="budget-message"]');
+    if (!box) { return; }
+    var piece = /[\p{L}\p{N}_]+|[^\p{L}\p{N}_\s]/gu;
+    function count(text) {
+      var total = 0, m;
+      piece.lastIndex = 0;
+      while ((m = piece.exec(text || "")) !== null) {
+        var p = Array.from(m[0]);
+        total += /[\p{L}\p{N}_]/u.test(p[0]) ? 1 + Math.floor((p.length - 1) / 6) : 1;
+      }
+      return total;
+    }
+    function update() { if (out) { out.textContent = count(box.value).toLocaleString(); } }
+    box.addEventListener("input", update);
+    box.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        if (box.value.trim()) { box.form.requestSubmit(); }
+      }
+    });
+    document.querySelectorAll(".script-turn").forEach(function (b) {
+      b.addEventListener("click", function () { box.value = b.dataset.text; update(); box.focus(); });
+    });
+    update();
+  })();
+  // Recent conversations: show six, scroll for the rest. Items wrap to different
+  // heights, so the cap is measured to the bottom of the sixth item.
+  (function () {
+    var list = document.querySelector('[data-testid="recent-conversations"]');
+    if (!list) { return; }
+    var VISIBLE = 6;
+    function cap() {
+      var items = list.children;
+      if (items.length <= VISIBLE) { list.style.maxHeight = "none"; return; }
+      list.style.maxHeight = "none";
+      var last = items[VISIBLE - 1];
+      list.style.maxHeight = (last.offsetTop - list.offsetTop + last.offsetHeight) + "px";
+    }
+    cap();
+    window.addEventListener("resize", cap);
+  })();
+  // Open the conversation at its newest turn: the thread scrolls inside the card.
+  (function () {
+    var thread = document.querySelector('[data-testid="chat-thread"]');
+    if (thread) { thread.scrollTop = thread.scrollHeight; }
+  })();
+</script>
 {% endblock %}
