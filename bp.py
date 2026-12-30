@@ -1,4 +1,4 @@
-"""CLI entrypoint: bp migrate | seed | reset | capabilities | export-requirements."""
+"""CLI entrypoint: bp migrate | seed | reset | ingest | capabilities | export-requirements."""
 
 from __future__ import annotations
 
@@ -161,6 +161,26 @@ def db_ping() -> None:
     with engine.connect() as conn:
         conn.execute(text("SELECT 1"))
     click.echo("database ok")
+
+
+@cli.command("ingest")
+def ingest() -> None:
+    """Chunk + embed approved current policies into the chunks table (idempotent)."""
+    from app.rag.ingest import ingest_policies
+
+    session = get_session_factory()()
+    try:
+        result = ingest_policies(session, replace=True)
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+    click.echo(
+        f"ingested {result['chunks']} chunks from {result['policies']} policies "
+        f"(embeddings={result['embedding_method']})"
+    )
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ from sqlalchemy import (
     Boolean,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -176,7 +177,7 @@ class PolicyVersion(Base):
 
 
 class Chunk(Base):
-    """Filled from Phase B ingestion; table exists from Phase A."""
+    """Approved policy chunks with optional embedding vector for RAG retrieve."""
 
     __tablename__ = "chunks"
 
@@ -187,6 +188,7 @@ class Chunk(Base):
     page: Mapped[int | None] = mapped_column(Integer)
     region: Mapped[str | None] = mapped_column(String(64))
     metadata_json: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    embedding: Mapped[list[float] | None] = mapped_column(ARRAY(Float), nullable=True)
 
 
 class AuditEntry(Base):

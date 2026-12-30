@@ -1486,6 +1486,10 @@ a {
   flex-direction: column;
   gap: 14px;
   flex: 1;
+  max-height: min(55vh, 520px);
+  overflow-y: auto;
+  scroll-behavior: smooth;
+  padding-right: 4px;
 }
 
 .chat-bubble {
@@ -1580,6 +1584,35 @@ a {
   background: #f7f6ff;
   border: 1px solid #d8d6f0;
   border-radius: 6px;
+}
+
+.chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.chat-suggestion {
+  text-align: left;
+  max-width: 100%;
+}
+
+.assistant-ask-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.assistant-thinking {
+  margin: 0;
+  font-size: 13px;
+  animation: assistant-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes assistant-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
 }
 
 .assistant-ask {
@@ -1812,6 +1845,10 @@ a {
   color: #8a5520;
 }
 
+.badge--specialist-skipped {
+  background: #e8eef5;
+  color: #4a5d73;
+}
 .badge--specialist-waiting,
 .badge--specialist-blocked {
   background: #eceff3;

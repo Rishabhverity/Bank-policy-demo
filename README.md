@@ -176,11 +176,17 @@ Copy `.env.example` to `.env` for local runs. Docker Compose sets equivalents un
 | `BP_STATE` | `S0` | Declared seed state name |
 | `BP_LOG_LEVEL` | `info` | Log level |
 | `BP_DEFECTS` | empty | Training defects, e.g. `SD-01` or `SD-01,SD-02` |
+| `BP_LLM_BASE_URL` | empty | Optional OpenAI-compatible gateway base URL (e.g. Ollama `http://host.docker.internal:11434/v1`) |
+| `BP_LLM_API_KEY` | empty | Gateway API key (any non-empty value for Ollama) |
+| `BP_CHAT_MODEL` | `gpt-4o-mini` | Chat model id when gateway is configured (e.g. `qwen2.5:1.5b`) |
+| `BP_EMBEDDING_MODEL` | `text-embedding-3-small` | Embedding model id (e.g. Ollama `nomic-embed-text`) |
+| `BP_RAG_TOP_K` | `5` | Retrieval top-k for Policy RAG |
 
 Notes:
 
 - The business clock (`app.clock`) is the only source of “now”.
-- No outbound network except the database (no model gateway required for current modes).
+- Offline by default when `BP_LLM_BASE_URL` is empty: local embeddings + lexical retrieve + deterministic composer.
+- With Ollama: pull chat + embed models, set the vars above, restart the app, then `python bp.py ingest` so chunk vectors match the embed model.
 - Change `BP_SECRET_KEY` before any shared or long-lived environment.
 
 ---
@@ -215,10 +221,13 @@ Run from the repo root (venv or `docker compose exec app …`):
 python bp.py migrate
 python bp.py seed --state S0
 python bp.py reset --state S0
+python bp.py ingest
 python bp.py db-ping
 python bp.py capabilities
 python bp.py export-requirements
 ```
+
+`bp ingest` re-chunks and embeds approved current policies into `chunks` (idempotent). Seed already runs ingest as part of S0.
 
 ---
 
@@ -242,9 +251,40 @@ Set `BP_MODE` then restart the app.
 | Mode | Behaviour |
 |---|---|
 | `conventional` | Banking UI + API only (Assistant fenced / hidden) |
-| `rag` | Policy assistant with deterministic retrieval + citations |
-| `agent` | Planned tool loop; write steps need approval |
-| `multi_agent` | Supervisor + specialist hand-offs |
+| `rag` | Policy RAG chatbot at `/assistant` + `POST /api/v1/assistant/ask` |
+| `agent` | Planned tool loop; write steps need human approval |
+| `multi_agent` | Supervisor + Retrieval / Drafting / Compliance / Recovery |
+
+### Fixed-flow RAG (`BP_MODE=rag`)
+
+1. Open http://localhost:8080/assistant (sign in as `asha` / `sandbox-pass`).
+2. Ask a policy question in the chat box; answers cite approved evidence or abstain with exactly: `Insufficient approved policy evidence.`
+3. Evidence panel shows retrieved chunks; run records are under `/assistant/runs/{run_id}`.
+4. API: `POST /api/v1/assistant/ask` with `{"question":"..."}` (bearer token).
+
+Pipeline: ingest → embed (gateway or local) → retrieve/rerank → generate (gateway or offline) → validate → `RunRecord` trace. Chunk vectors live in `chunks.embedding` (`float[]`); cosine is in-app with lexical fallback when the gateway is unset. Compose uses `pgvector/pgvector:pg16`. Eval fixtures: [aut/rag_eval.json](aut/rag_eval.json).
+
+### Single agent (`BP_MODE=agent`)
+
+Tools: `search_transactions`, `get_policy` (Policy RAG), `check_recovery_eligibility`, `raise_recovery_request`, `send_notification`. Writes pause for approval on `/assistant/agent/{run_id}`.
+
+**Recovery demo (Step 1):**
+
+1. Set `BP_MODE=agent` and restart the app.
+2. Sign in as `asha` / `sandbox-pass`.
+3. Open http://127.0.0.1:8080/assistant/agent/new — starts a recovery plan for **TRF-000060**.
+4. Steps 1–3 run immediately (search → P03 policy → eligibility). Step 4 (`raise_recovery_request`) waits for **Approve write step**.
+5. Approve again if step 5 (`send_notification`) is pending; run ends `completed` or you can **Stop**.
+6. API: `POST /api/v1/assistant/agent/runs` with `{"goal":"Recover settled transfer TRF-000060 for the customer"}`, then `POST .../approve`.
+
+### Multi-agent (`BP_MODE=multi_agent`)
+
+Independent package `app/multi_agent/` (Supervisor + Retrieval / Drafting / Compliance / Recovery). Typed Pydantic hand-offs; only Recovery may write, after compliance. Not an extension of the single-agent planner.
+
+1. Set `BP_MODE=multi_agent` and restart the app.
+2. Open http://127.0.0.1:8080/assistant/multi/MAR-000401 (demo goal on TRF-000101).
+3. API: `POST /api/v1/assistant/multi/runs` with `{"goal":"..."}`.
+4. Eval fixture: [aut/multi_agent_eval.json](aut/multi_agent_eval.json).
 
 Training defects: `BP_DEFECTS=SD-01` (60-day recovery window) or `SD-02` (5,000 EUR approval threshold). Active defects appear on `/version`.
 
@@ -257,8 +297,9 @@ After `seed --state S0` you get approximately:
 - 3 users (`asha`, `ben`, `chitra`)
 - 40 customers, ~68 accounts, ~153 transfers
 - Eligibility checks, recovery/fraud cases
-- Policies P01–P05 (+ versions), notification templates NT-01–NT-04
+- Policies P01–P05 (+ versions) covering EUR, USD, and INR corridors, notification templates NT-01–NT-04
 - Policy chunks (for RAG), sample audit rows
+- Recovery team-lead threshold: **10,000 EUR** equivalent (**≈11,000 USD** / **≈900,000 INR**)
 
 Canonical demo transfer: **`TRF-000101`** (international, EUR 5,000, settled).
 

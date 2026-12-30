@@ -20,6 +20,12 @@
   <span class="badge badge--agent-status" data-testid="multi-status">{{ run.status_label }}</span>
 </header>
 
+<section class="multi-supervisor" data-testid="multi-answer">
+  <h2 class="agent-plan-title">Answer</h2>
+  <p class="agent-plan-body">{{ run.final_answer or "—" }}</p>
+  <p class="muted mono" data-testid="multi-stop">Stop · {{ run.stop_reason or "—" }}</p>
+</section>
+
 <section class="multi-supervisor" data-testid="multi-supervisor">
   <h2 class="agent-plan-title">Supervisor</h2>
   <p class="agent-plan-body">{{ run.supervisor_note }}</p>

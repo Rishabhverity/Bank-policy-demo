@@ -107,7 +107,7 @@ def test_agent_plan_and_approve_in_agent_mode(
         started = client.post(
             "/api/v1/assistant/agent/runs",
             headers=headers,
-            json={"goal": "Recover settled transfer TRF-000060 for the customer"},
+            json={"goal": "Please raise recovery for settled transfer TRF-000060 for the customer"},
         )
         assert started.status_code == 201, started.text
         run = started.json()

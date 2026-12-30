@@ -27,41 +27,67 @@
     </div>
     {% endif %}
 
-    {% if conversation %}
+    {% if turns %}
     <div class="chat-thread" data-testid="chat-thread">
-      <div class="chat-bubble chat-bubble--user" data-testid="chat-user">
-        {{ conversation.question }}
-      </div>
-
-      <div class="chat-turn chat-turn--assistant">
-        <div class="chat-bubble chat-bubble--assistant" data-testid="chat-assistant">
-          {{ answer_html | safe }}
+      {% for turn in turns %}
+        {% if turn.role == "user" %}
+        <div class="chat-bubble chat-bubble--user" data-testid="chat-user">
+          {{ turn.content }}
         </div>
-        <div class="chat-badges">
-          <span class="badge badge--assist-confidence">{{ conversation.confidence }}</span>
-          <span class="badge badge--assist-escalation">{{ conversation.escalation }}</span>
-          <span class="badge badge--assist-validated">{{ conversation.validation }}</span>
+        {% else %}
+        <div class="chat-turn chat-turn--assistant">
+          <div class="chat-bubble chat-bubble--assistant" data-testid="chat-assistant">
+            {{ turn.answer_html | safe }}
+          </div>
+          <div class="chat-badges">
+            <span class="badge badge--assist-confidence">{{ turn.confidence }}</span>
+            <span class="badge badge--assist-escalation">{{ turn.escalation }}</span>
+            <span class="badge badge--assist-validated">{{ turn.validation }}</span>
+          </div>
+          <div class="chat-feedback-row">
+            {% if turn.run_id %}
+            <a class="mono" href="{{ url('/assistant/runs/' ~ turn.run_id) }}"
+               data-testid="run-link">Run {{ turn.run_id }}</a>
+            {% endif %}
+            {% if loop.last %}
+            <form class="chat-feedback" method="post" action="{{ url('/assistant/feedback') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <span class="muted">Was this useful?</span>
+              <button class="btn btn-outline btn-compact" type="submit" name="useful" value="yes"
+                      data-testid="feedback-yes">Yes</button>
+              <button class="btn btn-outline btn-compact" type="submit" name="useful" value="no"
+                      data-testid="feedback-no">No</button>
+            </form>
+            {% endif %}
+          </div>
+          {% if loop.last and feedback %}
+          <p class="muted feedback-ack" data-testid="feedback-ack">{{ feedback }}</p>
+          {% endif %}
         </div>
-        <div class="chat-feedback-row">
-          <a class="mono" href="{{ url('/assistant/runs/' ~ conversation.run_id) }}"
-             data-testid="run-link">Run {{ conversation.run_id }}</a>
-          <form class="chat-feedback" method="post" action="{{ url('/assistant/feedback') }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <span class="muted">Was this useful?</span>
-            <button class="btn btn-outline btn-compact" type="submit" name="useful" value="yes"
-                    data-testid="feedback-yes">Yes</button>
-            <button class="btn btn-outline btn-compact" type="submit" name="useful" value="no"
-                    data-testid="feedback-no">No</button>
-          </form>
-        </div>
-        {% if feedback %}
-        <p class="muted feedback-ack" data-testid="feedback-ack">{{ feedback }}</p>
         {% endif %}
-      </div>
+      {% endfor %}
     </div>
     {% else %}
     <div class="chat-thread" data-testid="chat-thread">
       <p class="muted" data-testid="assistant-empty">Ask a policy question to retrieve approved evidence.</p>
+      <div class="chat-suggestions" data-testid="chat-suggestions">
+        <button type="button" class="btn btn-outline btn-compact chat-suggestion"
+                data-fill-ask="A customer sent €5,000 internationally yesterday. The transaction shows settled. Can it still be cancelled?">
+          Settled EUR — cancel?
+        </button>
+        <button type="button" class="btn btn-outline btn-compact chat-suggestion"
+                data-fill-ask="A customer sent ₹5,00,000 internationally and it is settled. Can they get a refund?">
+          Settled INR — refund?
+        </button>
+        <button type="button" class="btn btn-outline btn-compact chat-suggestion"
+                data-fill-ask="Can a Pending USD international wire still be cancelled?">
+          Pending USD — cancel?
+        </button>
+        <button type="button" class="btn btn-outline btn-compact chat-suggestion"
+                data-fill-ask="What is the team-lead approval threshold for INR recovery requests?">
+          INR recovery threshold
+        </button>
+      </div>
       {% if feedback %}
       <p class="muted feedback-ack" data-testid="feedback-ack">{{ feedback }}</p>
       {% endif %}
@@ -69,18 +95,62 @@
     {% endif %}
 
     <div class="assistant-hint" data-testid="missing-evidence-hint">
-      When evidence is missing, the assistant says exactly: {{ missing_evidence }}
+      {{ scope_hint }}
     </div>
 
-    <form class="assistant-ask" method="post" action="{{ url('/assistant/ask') }}"
-          data-testid="ask-form">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <input class="field ask-field" type="text" name="question"
-             placeholder="Ask about an approved bank policy"
-             aria-label="Ask about an approved bank policy"
-             data-testid="ask-input">
-      <button class="btn btn-teal" type="submit" data-testid="ask-button">Ask</button>
-    </form>
+    <div class="assistant-ask-row">
+      <form class="assistant-ask" method="post" action="{{ url('/assistant/ask') }}"
+            data-testid="ask-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input class="field ask-field" type="text" name="question"
+               placeholder="Ask about an approved bank policy"
+               aria-label="Ask about an approved bank policy"
+               data-testid="ask-input" autofocus>
+        <button class="btn btn-teal" type="submit" data-testid="ask-button">Ask</button>
+      </form>
+      {% if turns %}
+      <form method="post" action="{{ url('/assistant/clear') }}" data-testid="clear-chat-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn btn-outline btn-compact" type="submit" data-testid="clear-chat">
+          Clear chat
+        </button>
+      </form>
+      {% endif %}
+    </div>
+    <div class="assistant-thinking muted" data-testid="assistant-thinking" hidden>
+      Thinking — retrieving policy evidence…
+    </div>
+    <script>
+      (function () {
+        var input = document.querySelector('[data-testid="ask-input"]');
+        var form = document.querySelector('[data-testid="ask-form"]');
+        var button = document.querySelector('[data-testid="ask-button"]');
+        var thinking = document.querySelector('[data-testid="assistant-thinking"]');
+        var thread = document.querySelector('[data-testid="chat-thread"]');
+        document.querySelectorAll("[data-fill-ask]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            if (!input) return;
+            input.value = btn.getAttribute("data-fill-ask") || "";
+            input.focus();
+          });
+        });
+        if (form) {
+          form.addEventListener("submit", function () {
+            if (button) {
+              button.disabled = true;
+              button.textContent = "Thinking…";
+            }
+            if (thinking) thinking.hidden = false;
+            if (thread) {
+              thread.scrollTop = thread.scrollHeight;
+            }
+          });
+        }
+        if (thread) {
+          thread.scrollTop = thread.scrollHeight;
+        }
+      })();
+    </script>
   </section>
 
   <aside class="assistant-evidence" aria-labelledby="evidence-title">
@@ -109,11 +179,23 @@
       <div><dt>Prompt tokens</dt><dd>{{ conversation.prompt_tokens if conversation else "—" }}</dd></div>
     </dl>
     {% if agent_mode %}
+    <form method="post" action="{{ url('/assistant/agent/start') }}" data-testid="agent-goal-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input class="field" type="text" name="goal" placeholder="Agent goal, for example raise recovery for TRF-000060"
+             aria-label="Agent goal" data-testid="agent-goal-input">
+      <button class="btn btn-outline btn-compact" type="submit">Run single agent</button>
+    </form>
     <p class="muted evidence-agent-link">
       <a href="{{ url('/assistant/agent/new') }}" data-testid="start-agent-run">Start agent run</a>
     </p>
     {% endif %}
     {% if multi_agent_mode %}
+    <form method="post" action="{{ url('/assistant/multi/start') }}" data-testid="multi-goal-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input class="field" type="text" name="goal" placeholder="Multi-agent goal"
+             aria-label="Multi-agent goal" data-testid="multi-goal-input">
+      <button class="btn btn-outline btn-compact" type="submit">Run multi-agent</button>
+    </form>
     <p class="muted evidence-agent-link">
       <a href="{{ url('/assistant/multi/new') }}" data-testid="start-multi-run">Open multi-agent run</a>
     </p>

@@ -26,6 +26,11 @@
 </div>
 {% endif %}
 
+<section class="agent-plan" data-testid="agent-answer">
+  <h2 class="agent-plan-title">Answer</h2>
+  <p class="agent-plan-body">{{ run.final_answer or "—" }}</p>
+</section>
+
 <section class="agent-plan" data-testid="agent-plan">
   <h2 class="agent-plan-title">Plan, recorded before any step ran</h2>
   <p class="agent-plan-body">{{ run.plan }}</p>

@@ -21,9 +21,17 @@ RECOVERY_WINDOW_DAYS = 90
 ELIGIBILITY_VALIDITY = timedelta(minutes=30)
 
 #: BR-07: at or above this much in EUR a recovery case starts Awaiting approval.
-APPROVAL_THRESHOLD_EUR_MINOR = 1_000_000
+APPROVAL_THRESHOLD_EUR_MINOR = 1_000_000  # 10,000.00 EUR
+
+#: Synthetic display equivalents of the BR-07 threshold (policy P03).
+APPROVAL_THRESHOLD_DISPLAY = {
+    "EUR": "10,000 EUR",
+    "USD": "11,000 USD",
+    "INR": "900,000 INR",
+}
 
 #: Fixed sandbox rates into EUR minor units. Synthetic data needs no live feed.
+#: Chosen so 11,000 USD and 900,000 INR sit near the 10,000 EUR threshold.
 EUR_RATES: dict[str, float] = {"EUR": 1.0, "GBP": 1.18, "USD": 0.92, "INR": 0.011}
 
 #: Case statuses that still count as an open case for BR-06.
@@ -84,9 +92,12 @@ def needs_approval(amount_minor: int, currency: str) -> bool:
 
 
 def threshold_phrase(amount_minor: int, currency: str) -> str:
-    """'below the 10,000 EUR approval threshold', for the raise-request card."""
+    """'below the 10,000 EUR approval threshold (…)', for the raise-request card."""
     side = "at or above" if needs_approval(amount_minor, currency) else "below"
-    return f"{side} the 10,000 EUR approval threshold"
+    return (
+        f"{side} the 10,000 EUR approval threshold "
+        f"(≈11,000 USD / ≈900,000 INR equivalent)"
+    )
 
 
 def days_since(moment: datetime, now: datetime | None = None) -> int:

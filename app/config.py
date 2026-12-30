@@ -30,6 +30,17 @@ class Settings(BaseSettings):
     log_level: str = "info"
     state: str = "S0"
     defects: str = ""
+    llm_base_url: str = ""
+    llm_api_key: str = ""
+    chat_model: str = "llama3.2:latest"
+    embedding_model: str = "nomic-embed-text"
+    rag_top_k: int = Field(default=5, ge=1, le=50)
+    # Local query embed avoids Ollama chat/embed model swaps.
+    # Fast path skips the LLM for known domains (off by default for better wording).
+    rag_local_query_embed: bool = True
+    rag_fast_path: bool = False
+    chat_max_tokens: int = Field(default=350, ge=64, le=2048)
+    chat_timeout_sec: int = Field(default=120, ge=5, le=300)
 
     @field_validator("mode")
     @classmethod

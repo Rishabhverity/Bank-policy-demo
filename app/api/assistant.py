@@ -179,11 +179,13 @@ def get_multi_run(
     request: Request,
     run_id: str,
     user: SessionUser = Depends(require_api_user),
+    db: Session = Depends(get_db),
+    rid: str = Depends(get_request_id),
 ):
     fenced = _mode_fence(request, need_multi=True)
     if fenced is not None:
         return fenced
-    demo = multi_seed.multi_run_for(run_id)
+    demo = multi_seed.multi_run_for(run_id, db=db, user=user, request_id=rid)
     if demo is None:
         return error_response(
             request,
@@ -191,6 +193,40 @@ def get_multi_run(
             message=f"Multi-agent run {run_id.upper()} was not found.",
             status_code=404,
         )
+    return {
+        "run_id": demo.run_id,
+        "title": demo.title,
+        "goal": demo.goal,
+        "status_label": demo.status_label,
+        "supervisor_note": demo.supervisor_note,
+        "coordination": demo.coordination,
+        "stop_rule": demo.stop_rule,
+        "specialists": [
+            {
+                "role": s.role,
+                "label": s.label,
+                "status": s.status,
+                "handoff": s.handoff,
+                "detail": s.detail,
+            }
+            for s in demo.specialists
+        ],
+    }
+
+@router.post("/multi/runs", status_code=201)
+def start_multi_run(
+    request: Request,
+    body: AgentStartBody,
+    user: SessionUser = Depends(require_api_user),
+    db: Session = Depends(get_db),
+    rid: str = Depends(get_request_id),
+):
+    fenced = _mode_fence(request, need_multi=True)
+    if fenced is not None:
+        return fenced
+    demo = multi_seed.run_multi_agent(
+        db, user, body.goal, request_id=rid, mode=current_mode()
+    )
     return {
         "run_id": demo.run_id,
         "title": demo.title,

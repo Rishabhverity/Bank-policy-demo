@@ -1,6 +1,7 @@
 services:
   db:
-    image: postgres:16
+    # pgvector image keeps Postgres 16 API; embeddings also work as float[] in-app.
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: bankpolicy
       POSTGRES_PASSWORD: bankpolicy
@@ -22,13 +23,25 @@ services:
     environment:
       BP_DATABASE_URL: postgresql+psycopg://bankpolicy:bankpolicy@db:5432/bankpolicy
       BP_DB_SCHEMA: bankpolicy
-      BP_MODE: conventional
+      BP_MODE: multi_agent
       BP_FIXED_NOW: ""
       BP_TIMEZONE: Asia/Kolkata
       BP_SECRET_KEY: dev-secret-change-me
       BP_AUTO_MIGRATE: "true"
       BP_STATE: S0
       BP_LOG_LEVEL: info
+      # Ollama on the Windows host (OpenAI-compatible /v1). Key may be any non-empty string.
+      BP_LLM_BASE_URL: http://host.docker.internal:11434/v1
+      BP_LLM_API_KEY: ollama
+      BP_CHAT_MODEL: llama3.2:latest
+      BP_EMBEDDING_MODEL: nomic-embed-text
+      BP_RAG_TOP_K: "5"
+      BP_RAG_LOCAL_QUERY_EMBED: "true"
+      BP_RAG_FAST_PATH: "false"
+      BP_CHAT_MAX_TOKENS: "350"
+      BP_CHAT_TIMEOUT_SEC: "120"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       db:
         condition: service_healthy

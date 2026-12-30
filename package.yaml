@@ -1,5 +1,5 @@
 name: bankpolicy-copilot
-version: 1.0.0
+version: 1.1.0
 port: 8080
 health:
   live: /healthz
@@ -9,15 +9,41 @@ interfaces:
   web_ui: /
   rest_api: /api/v1
   openapi: /api/openapi.json
+  assistant_ui: /assistant
+  assistant_ask: /api/v1/assistant/ask
 modes:
   available: [conventional, rag, agent, multi_agent]
-  enabled: [conventional]
+  enabled: [conventional, rag, agent]
+  rag:
+    ingest: bp ingest
+    retrieval: vector+lexical
+    embedding_column: chunks.embedding
+    abstention: "Insufficient approved policy evidence."
+    marker: REQ_POLICY_01
+    eval: /aut/rag_eval.json
+    ui: /assistant
+    api: /api/v1/assistant/ask
+  agent:
+    tools:
+      - search_transactions
+      - get_policy
+      - check_recovery_eligibility
+      - raise_recovery_request
+      - send_notification
+    write_approval: true
+  multi_agent:
+    roster: [supervisor, retrieval, drafting, compliance, recovery]
 needs_model_gateway: false
+optional_llm:
+  env: [BP_LLM_BASE_URL, BP_LLM_API_KEY, BP_CHAT_MODEL, BP_EMBEDDING_MODEL]
+  rag_top_k_env: BP_RAG_TOP_K
 states: [S0]
 training_defects:
   known: [SD-01, SD-02]
   active: []
 requirements: /aut/requirements.json
+rag_eval: /aut/rag_eval.json
+multi_agent_eval: /aut/multi_agent_eval.json
 roles: [cs_agent, team_lead]
 resources:
   cpu_request: 250m

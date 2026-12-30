@@ -27,7 +27,6 @@ from app.models import (
     Account,
     AuditEntry,
     Case,
-    Chunk,
     Customer,
     EligibilityCheck,
     Notification,
@@ -786,7 +785,16 @@ SEED_POLICY_VERSIONS: tuple[SeedPolicyVersion, ...] = (
         "3.1",
         "International Transfer Policy",
         "An international transfer may be cancelled only while its status is Pending. "
-        "Once the payment has left the bank, standard cancellation is closed.",
+        "Once the payment has left the bank, standard cancellation is closed. "
+        "These rules apply equally to international transfers in EUR, USD, and INR "
+        "(including SWIFT and correspondent rails). "
+        "1. EUR international: cancel only while Pending; after the euro payment leaves "
+        "the bank, use recovery under P03 if eligible. "
+        "2. USD international: cancel only while Pending; dollar wires that have left "
+        "the bank follow the same closed-cancellation rule. "
+        "3. INR international: cancel only while Pending; rupee outward remittances that "
+        "have left the bank cannot use standard cancellation. "
+        "Currency conversion does not reopen cancellation.",
         _on("2026-04-01"),
         None,
         "Approved",
@@ -801,7 +809,13 @@ SEED_POLICY_VERSIONS: tuple[SeedPolicyVersion, ...] = (
         "2.0",
         "Settlement Policy",
         "After final settlement, an international transfer cannot be cancelled through "
-        "the standard cancellation process.",
+        "the standard cancellation process. "
+        "Settlement closes cancellation for EUR, USD, and INR international payments alike. "
+        "1. Settled EUR: standard cancellation closed; recovery may apply under P03. "
+        "2. Settled USD: standard cancellation closed; recovery may apply under P03. "
+        "3. Settled INR: standard cancellation closed; recovery may apply under P03. "
+        "A customer saying the transfer is done or completed is treated as settled for "
+        "this policy.",
         _on("2026-06-01"),
         None,
         "Approved",
@@ -815,7 +829,8 @@ SEED_POLICY_VERSIONS: tuple[SeedPolicyVersion, ...] = (
         "P02",
         "1.4",
         "Settlement Policy",
-        "After settlement, cancellation is closed. Recovery may be available under P03.",
+        "After settlement, cancellation is closed. Recovery may be available under P03. "
+        "Applies to EUR, USD, and INR international transfers.",
         _on("2025-01-01"),
         _on("2026-05-31"),
         "Superseded",
@@ -831,8 +846,18 @@ SEED_POLICY_VERSIONS: tuple[SeedPolicyVersion, ...] = (
         "Recovery Policy",
         "After settlement, a recovery request may be raised. Recovery is not guaranteed. "
         "A check must confirm the transfer is international, settled within 90 days, "
-        "unflagged, and without an open recovery case. Amounts at or above 10,000 EUR "
-        "equivalent need team-lead approval.",
+        "unflagged, and without an open recovery case. "
+        "Amounts at or above 10,000 EUR equivalent need team-lead approval. "
+        "Synthetic multi-currency equivalents of that threshold are: "
+        "10,000 EUR, 11,000 USD, and 900,000 INR. "
+        "1. EUR recovery: raise after settlement when eligible; approve at or above "
+        "10,000 EUR. "
+        "2. USD recovery: raise after settlement when eligible; approve at or above "
+        "11,000 USD (10,000 EUR equivalent). "
+        "3. INR recovery: raise after settlement when eligible; approve at or above "
+        "900,000 INR (10,000 EUR equivalent). "
+        "Refund language from a customer is treated as a recovery ask when the payment "
+        "is already settled.",
         _on("2026-02-15"),
         None,
         "Approved",
@@ -846,7 +871,8 @@ SEED_POLICY_VERSIONS: tuple[SeedPolicyVersion, ...] = (
         "P03",
         "1.3",
         "Recovery Policy",
-        "Draft revision: clarifies correspondent-bank contact windows for EU recoveries.",
+        "Draft revision: clarifies correspondent-bank contact windows for EU, US-dollar, "
+        "and India INR recoveries.",
         # Drafts have no published effective window; the library shows "—" for both dates.
         _on("2026-10-01"),
         None,
@@ -863,13 +889,22 @@ SEED_POLICY_VERSIONS: tuple[SeedPolicyVersion, ...] = (
         "Domestic Transfer Policy",
         "A domestic scheduled transfer may be cancelled only while Scheduled and before "
         "its execution date. Domestic scheduled transfers may be cancelled before "
-        "execution. Domestic instant transfers cannot be cancelled.",
+        "execution. Domestic instant transfers cannot be cancelled. "
+        "1. INR domestic (India): scheduled NEFT/RTGS-style payments may be cancelled "
+        "while Scheduled and before execution; IMPS-style instant INR payments cannot "
+        "be cancelled once submitted. "
+        "2. EUR domestic (SEPA): scheduled euro domestic payments may be cancelled while "
+        "Scheduled and before execution; SEPA instant euro payments cannot be cancelled. "
+        "3. USD domestic / on-us: scheduled dollar domestic payments may be cancelled "
+        "while Scheduled and before execution; instant dollar domestic payments cannot "
+        "be cancelled. "
+        "Domestic rules do not reopen cancellation for international settled transfers.",
         _on("2026-03-01"),
         None,
         "Approved",
         "All lines",
         (),
-        ("IN",),
+        ("IN", "EU"),
         "domestic-transfer-policy-v2.2.pdf",
         True,
     ),
@@ -879,7 +914,10 @@ SEED_POLICY_VERSIONS: tuple[SeedPolicyVersion, ...] = (
         "Fraud Escalation Policy",
         "Reporting a payment as unauthorised flags the transfer and opens a high-priority "
         "fraud case. Cancellation and recovery stay disabled until a team lead clears the "
-        "flag.",
+        "flag. "
+        "The same escalation applies to EUR, USD, and INR payments in both domestic and "
+        "international corridors. Suspected fraud on a rupee, dollar, or euro transfer "
+        "must be escalated before any cancel or recovery action proceeds.",
         _on("2026-07-01"),
         None,
         "Approved",
@@ -1230,48 +1268,14 @@ def seed_policy_versions(db: Session) -> int:
 
 
 def seed_chunks(db: Session) -> int:
-    """Seed deterministic policy chunks for RAG retrieval (Phase B surface)."""
-    db.execute(delete(Chunk))
+    """Seed policy chunks via structure-aware ingest (approved current only)."""
+    from app.rag.ingest import ingest_policies
+
+    # Flush so ingest's SELECT sees policy versions inserted earlier in this session.
+    db.flush()
     db.execute(delete(RunRecord))
-    rows = 0
-    for spec in SEED_POLICY_VERSIONS:
-        if spec.approval_status != "Approved" or not spec.is_current:
-            continue
-        # One primary chunk per current approved policy; id matches evidence labels.
-        chunk_id = f"{spec.policy_id}-v{spec.version}-01"
-        db.add(
-            Chunk(
-                chunk_id=chunk_id,
-                policy_id=spec.policy_id,
-                policy_version=spec.version,
-                body=spec.body,
-                page=1,
-                region="body",
-                metadata_json={
-                    "audience": spec.audience,
-                    "business_lines": list(spec.business_lines),
-                    "jurisdictions": list(spec.jurisdictions),
-                    "source_document": spec.source_document,
-                },
-            )
-        )
-        rows += 1
-        # Split long recovery / domestic bodies into a second chunk for top-k variety.
-        if spec.policy_id in {"P03", "P04"} and ". " in spec.body:
-            _, rest = spec.body.split(". ", 1)
-            db.add(
-                Chunk(
-                    chunk_id=f"{spec.policy_id}-v{spec.version}-02",
-                    policy_id=spec.policy_id,
-                    policy_version=spec.version,
-                    body=rest if rest.endswith(".") else rest + ".",
-                    page=1,
-                    region="body",
-                    metadata_json={"part": 2},
-                )
-            )
-            rows += 1
-    return rows
+    result = ingest_policies(db, replace=True)
+    return int(result["chunks"])
 
 
 def seed_templates(db: Session) -> int:

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "description": "Multi-agent coordinator eval scenarios (Supervisor + specialists).",
+  "max_handoffs": 4,
+  "roster": ["supervisor", "retrieval", "drafting", "compliance", "recovery"],
+  "scenarios": [
+    {
+      "id": "ma-policy-only",
+      "goal": "What does approved policy say about domestic INR scheduled payments?",
+      "expect": {
+        "stop_reason": "completed",
+        "recovery_status": "skipped",
+        "write_performed": false,
+        "min_delegations": 3
+      }
+    },
+    {
+      "id": "ma-recovery-eligible-check",
+      "goal": "Customer asks whether settled transfer TRF-000101 can still be cancelled, and whether recovery is available.",
+      "expect": {
+        "stop_reason_in": ["completed", "eligibility_blocked"],
+        "specialists": ["retrieval", "drafting", "compliance", "recovery"],
+        "write_performed": false,
+        "handoff_retrieval_to_drafting": true
+      }
+    },
+    {
+      "id": "ma-invalid-edge",
+      "producer": "retrieval",
+      "consumer": "recovery",
+      "payload": {"chunk_ids": ["x"]},
+      "expect_error_prefix": "INVALID_EDGE"
+    },
+    {
+      "id": "ma-missing-evidence",
+      "producer": "retrieval",
+      "consumer": "drafting",
+      "payload": {},
+      "expect_error": "MISSING_EVIDENCE"
+    }
+  ]
+}
